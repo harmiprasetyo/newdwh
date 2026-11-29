@@ -39,6 +39,8 @@ class FhirImportService
             || !in_array(strtolower($parts['host'] ?? ''), [
                 'fhir.sisfomedika.co.id',
                 'portaldwh-dev.sisfomedika.co.id',
+                'dinkesdw.bogorkab.go.id',
+                'datakesehatan.bekasikota.go.id'
             ], true) || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment'])
             || (isset($parts['port']) && $parts['port'] !== 443)) {
