@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -24,35 +26,22 @@ use Throwable;
 
 class FhirImportService
 {
-    protected string $token;
     protected string $server;
-
-    protected const FHIR_HOST = 'fhir.sisfomedika.co.id';
 
     public function __construct(
         protected FhirPatientMapper $patientMapper
     ) {
-        $this->token = trim((string) config('fhir.token'));
         $this->server = rtrim(trim((string) config('fhir.base_url')), '/');
-
-        if ($this->server === '') {
-            throw new RuntimeException('FHIR_API_URL belum dikonfigurasi.');
-        }
-
-        if ($this->token === '') {
-            throw new RuntimeException('FHIR_API_TOKEN kosong atau tidak terbaca.');
-        }
-
         $parts = parse_url($this->server);
 
-        if (
-            !is_array($parts) ||
-            strtolower((string) ($parts['scheme'] ?? '')) !== 'https' ||
-            strtolower((string) ($parts['host'] ?? '')) !== self::FHIR_HOST
-        ) {
-            throw new RuntimeException(
-                'FHIR_API_URL harus menggunakan HTTPS dan host resmi.'
-            );
+        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https'
+            || !in_array(strtolower($parts['host'] ?? ''), [
+                'fhir.sisfomedika.co.id',
+                'portaldwh-dev.sisfomedika.co.id',
+            ], true) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || (isset($parts['port']) && $parts['port'] !== 443)) {
+            throw new RuntimeException('FHIR_API_URL harus menggunakan HTTPS dan host resmi.');
         }
     }
 
@@ -218,7 +207,7 @@ private function resourceModel(string $resourceType): string
     };
 }
 
-public function importCondition(): array
+public function importCondition(?array $page = null): array
 {
     $page ??= $this->fetchPage(
         'Condition',
@@ -326,7 +315,7 @@ public function importCondition(): array
 }
 
 
-public function importProcedure(): array
+public function importProcedure(?array $page = null): array
 {
     $page ??= $this->fetchPage(
         'Procedure',
@@ -456,7 +445,7 @@ public function importProcedure(): array
     ];
 }
 
-public function importImmunization(): array
+public function importImmunization(?array $page = null): array
 {
     $page ??= $this->fetchPage(
         'Immunization',
@@ -594,103 +583,232 @@ public function importImmunization(): array
     /**
      * Normalisasi URL agar token hanya dikirim ke host FHIR yang diizinkan.
      */
-    protected function normalizeFhirUrl(string $url): string
-    {
-        $url = trim($url);
 
-        if ($url === '') {
-            throw new RuntimeException('URL FHIR kosong.');
-        }
+protected function normalizeFhirUrl(
+    string $url,
+    ?string $currentUrl = null
+): string {
 
-        $parts = parse_url($url);
+    $url = trim($url);
 
-        if (!is_array($parts)) {
-            throw new RuntimeException('URL FHIR tidak valid.');
-        }
+    if ($url === '') {
+        throw new RuntimeException(
+            'URL FHIR kosong.'
+        );
+    }
 
-        if (empty($parts['host'])) {
-            if (str_starts_with($url, '?')) {
-                throw new RuntimeException(
-                    'URL pagination hanya berisi query dan tidak didukung.'
-                );
-            }
+    $base = new Uri($this->server . '/');
 
-            if (str_starts_with($url, '/')) {
-                $url = 'https://' . self::FHIR_HOST . $url;
-            } else {
-                $url = $this->server . '/' . ltrim($url, '/');
-            }
+    $uri = UriResolver::resolve(
+        new Uri($currentUrl ?? (string) $base),
+        new Uri($url)
+    );
 
-            $parts = parse_url($url);
-        }
+    $prefix = rtrim($base->getPath(), '/') . '/';
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validasi host dan keamanan URL
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+        !in_array($uri->getScheme(), ['http', 'https'], true)
+        || $uri->getHost() !== $base->getHost()
+        || $uri->getUserInfo() !== ''
+        || (
+            $uri->getPort() !== null
+            && $uri->getPort() !== 443
+        )
+    ) {
+        throw new RuntimeException(
+            'Host atau URL FHIR tidak diizinkan.'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Normalisasi pagination FHIR Gateway
+    |--------------------------------------------------------------------------
+    |
+    | URL dari server:
+    | http://portaldwh-dev.sisfomedika.co.id/fhir?_getpages=...
+    |
+    | URL yang digunakan:
+    | https://portaldwh-dev.sisfomedika.co.id/data/?_getpages=...
+    |
+    */
+
+    $path = $uri->getPath();
+
+    if (
+        $base->getHost() === 'portaldwh-dev.sisfomedika.co.id'
+        && $prefix === '/data/'
+        && rtrim($path, '/') === '/fhir'
+    ) {
+
+        parse_str($uri->getQuery(), $query);
 
         if (
-            !is_array($parts) ||
-            strtolower((string) ($parts['host'] ?? '')) !== self::FHIR_HOST ||
-            !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true) ||
-            isset($parts['user']) ||
-            isset($parts['pass'])
+            !isset($query['_getpages'])
+            || !is_string($query['_getpages'])
+            || trim($query['_getpages']) === ''
         ) {
-            throw new RuntimeException('Host atau format URL FHIR tidak diizinkan.');
+            throw new RuntimeException(
+                'Pagination cursor FHIR tidak valid.'
+            );
         }
 
-        $path = $parts['path'] ?? '/';
-        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
-
-        return 'https://' . self::FHIR_HOST . $path . $query;
+        $uri = $uri->withPath($prefix);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Normalisasi protocol
+    |--------------------------------------------------------------------------
+    */
+
+    $uri = $uri
+        ->withScheme('https')
+        ->withPort($base->getPort())
+        ->withFragment('');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Normalisasi base path
+    |--------------------------------------------------------------------------
+    */
+
+    if ($uri->getPath() === rtrim($prefix, '/')) {
+        $uri = $uri->withPath($prefix);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validasi final URL
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+        $uri->getScheme() !== 'https'
+        || $uri->getHost() !== $base->getHost()
+        || $uri->getPort() !== $base->getPort()
+        || !str_starts_with($uri->getPath(), $prefix)
+    ) {
+        throw new RuntimeException(
+            'Host atau path URL FHIR tidak diizinkan.'
+        );
+    }
+
+    return (string) $uri;
+}
+
 
     /**
      * Melakukan satu HTTP request dan mengembalikan JSON.
      * HTTP error dilempar sebagai RuntimeException dengan status HTTP.
      */
-    protected function request(string $url): array
-    {
-        $url = $this->normalizeFhirUrl($url);
 
-        try {
-            $response = Http::acceptJson()
-                ->withToken($this->token)
-                ->connectTimeout(20)
-                ->timeout((int) config('fhir.timeout', 120))
-                ->retry(
-                    3,
-                    1000,
-                    fn ($exception) => $exception instanceof ConnectionException,
-                    throw: false
-                )
-                ->get($url);
-        } catch (Throwable $e) {
-            Log::error('FHIR koneksi gagal', [
-                'url' => $url,
-                'message' => $e->getMessage(),
-            ]);
+protected function request(string $url): array
+{
+    $url = $this->normalizeFhirUrl($url);
 
-            throw new RuntimeException('Koneksi FHIR gagal: ' . $e->getMessage(), 0, $e);
-        }
+    $tokenService = app(FhirTokenService::class);
 
-        if ($response->failed()) {
-            $body = substr($response->body(), 0, 1000);
+    $send = fn (string $token): Response => Http::acceptJson()
+        ->withToken($token)
+        ->connectTimeout(20)
+        ->timeout((int) config('fhir.timeout', 120))
+        ->withOptions([
+            'allow_redirects' => false,
+        ])
+        ->retry(
+            3,
+            1000,
+            fn ($exception) =>
+                $exception instanceof ConnectionException,
+            throw: false
+        )
+        ->get($url);
 
-            Log::error('FHIR request gagal', [
-                'url' => $url,
-                'status' => $response->status(),
-                'body' => $body,
-            ]);
+    try {
 
-            throw new RuntimeException(
-                'FHIR API gagal: HTTP ' . $response->status()
+        $token = $tokenService->getToken();
+
+        $response = $send($token);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Refresh token jika HTTP 401
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $response->status() === 401
+            && $tokenService->isDynamic()
+        ) {
+
+            Log::warning(
+                'FHIR token ditolak; memperbarui token.'
             );
+
+            $token = $tokenService->refreshToken($token);
+
+            // Retry satu kali menggunakan token baru.
+            $response = $send($token);
         }
 
-        $data = $response->json();
+    } catch (Throwable $e) {
 
-        if (!is_array($data)) {
-            throw new RuntimeException('Respons FHIR bukan JSON yang valid.');
-        }
+        Log::error(
+            'FHIR koneksi atau autentikasi gagal.',
+            [
+                'exception' => get_class($e),
+            ]
+        );
 
-        return $data;
+        throw new RuntimeException(
+            'Koneksi atau autentikasi FHIR gagal.'
+        );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validasi HTTP response
+    |--------------------------------------------------------------------------
+    */
+
+    if (!$response->successful()) {
+
+        Log::error(
+            'FHIR request gagal.',
+            [
+                'status' => $response->status(),
+            ]
+        );
+
+        throw new RuntimeException(
+            'FHIR API gagal: HTTP ' . $response->status()
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validasi JSON response
+    |--------------------------------------------------------------------------
+    */
+
+    $data = $response->json();
+
+    if (!is_array($data)) {
+        throw new RuntimeException(
+            'Respons FHIR bukan JSON yang valid.'
+        );
+    }
+
+    return $data;
+}
+
 
     /**
      * Mengambil halaman Patient/Encounter.
@@ -776,7 +894,7 @@ public function importImmunization(): array
             $next = trim((string) ($link['url'] ?? ''));
 
             if ($next !== '') {
-                $nextUrl = $this->normalizeFhirUrl($next);
+                $nextUrl = $this->normalizeFhirUrl($next, $url);
             }
 
             break;
@@ -1055,7 +1173,7 @@ public function importImmunization(): array
     /**
      * Import satu halaman Patient.
      */
-    public function importPatient(): array
+    public function importPatient(?array $page = null): array
     {
         $pageSize = max(1, (int) config('fhir.patient_page_size', 100));
         $page ??= $this->fetchPage('Patient', $pageSize);
@@ -1100,7 +1218,7 @@ public function importImmunization(): array
     /**
      * Import satu halaman Encounter.
      */
-    public function importEncounter(): array
+    public function importEncounter(?array $page = null): array
     {
         $page ??= $this->fetchPage('Encounter', config('fhir.encounter_page_size', 100));
         $saved = 0;
@@ -1208,7 +1326,7 @@ public function importImmunization(): array
      * Nilai value[x] yang umum dipetakan ke kolom khusus; value_json dan
      * raw_resource tetap menyimpan payload lengkap agar tidak kehilangan data.
      */
-    public function importObservation(): array
+    public function importObservation(?array $page = null): array
     {
         $pageSize = max(1, (int) config('fhir.observation_page_size', 100));
         $page ??= $this->fetchPage('Observation', $pageSize);
@@ -1546,7 +1664,7 @@ public function importImmunization(): array
             }
             foreach (($bundle['link'] ?? []) as $link) {
                 if (($link['relation'] ?? '') === 'next' && !empty($link['url'])) {
-                    $page['next_url'] = $this->normalizeFhirUrl($link['url']);
+                    $page['next_url'] = $this->normalizeFhirUrl($link['url'], $url);
                     break;
                 }
             }

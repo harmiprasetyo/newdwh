@@ -22,7 +22,7 @@ class AuthController extends Controller
     // HALAMAN LOGIN
     // =========================================================
 
-    public function index()
+  public function index()
     {
         if (Auth::check()) {
             return redirect()->route('homepage');
@@ -30,6 +30,8 @@ class AuthController extends Controller
 
         return view('login.loginform');
     }
+
+
 
 
     // =========================================================

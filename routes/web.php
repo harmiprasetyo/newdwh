@@ -1190,10 +1190,34 @@ Route::prefix('program')
     Route::get('/laporan', [LplpoController::class,'laporan'])->name('laporan');
     Route::get('/laporan/datatable', [LplpoController::class,'laporanDatatable'])->name('laporan.datatable');
     Route::get('/', [DashboardController::class,'index'])->name('index');
-    Route::get('/buatlplpo',[LplpoController::class,'create'])->name('create');
-    Route::post('/buatlplpo',[LplpoController::class,'store'])->name('store');
+    //Route::get('/buatlplpo',[LplpoController::class,'create'])->name('create');
+    //Route::post('/buatlplpo',[LplpoController::class,'store'])->name('store');
     //Route::post('/{id}/kirim-approval',[ApprovalController::class, 'send'])->name('approval.send');
     //Route::get('/approval/{token}',[ApprovalController::class, 'show'])->name('approval.show');
+    /*
+|--------------------------------------------------------------------------
+| LPLPO REGULER
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/buatlplpo', [LplpoController::class, 'create'])
+    ->name('create');
+
+Route::post('/buatlplpo', [LplpoController::class, 'store'])
+    ->name('store');
+
+/*
+|--------------------------------------------------------------------------
+| LPLPO SUSULAN
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/buatlplpo-susulan', [LplpoController::class, 'createSusulan'])
+    ->name('susulan.create');
+
+Route::post('/buatlplpo-susulan', [LplpoController::class, 'storeSusulan'])
+    ->name('susulan.store');
+
     Route::post('/{id}/approval/send', [ApprovalController::class, 'send'])->name('approval.send');
     Route::post('/{id}/resubmit-approval',[LplpoController::class, 'resubmitApproval'])->name('resubmit-approval');
     Route::get('/{id}/edit',[LplpoController::class,'edit'])->name('edit');

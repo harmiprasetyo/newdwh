@@ -4,7 +4,7 @@ namespace App\Http\Controllers\rme;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use App\Services\Fhir\FhirApiClient;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Contracts\DataTable;
 use Yajra\DataTables\Facades\DataTables;
@@ -43,7 +43,8 @@ class DataRmeController extends Controller
         EncounterService $encounterService,
         ImmunizationService $immunizationService,
         ObservationParserService $observationParser,
-        ObservationMapper $mapper
+        ObservationMapper $mapper,
+        private FhirApiClient $fhirApi
     ){
         $this->patientService = $patientService;
         $this->encounterService = $encounterService;
@@ -208,8 +209,7 @@ public function checkdata(Request $request)
 
 public function dataPasien(Request $request)
 {
-    $token = env('FHIR_API_TOKEN');
-    $server = env('FHIR_API_URL');
+
 
     /*
     |--------------------------------------------------------------------------
@@ -350,7 +350,7 @@ public function dataPasien(Request $request)
 
 
 //sampai sini
-      $newENC = Http::withToken($token)->get($server."Encounter/".$encounterId);
+      $newENC = $this->fhirApi->get('Encounter/' . $encounterId);
         $encResult = $newENC->json();
 
        $episodeIdentifier = collect($encResult['identifier'] ?? [])
@@ -402,7 +402,7 @@ if (in_array($episodeCode, [
 
 
 
-        $observ = Http::withToken($token)->get($server."Observation?patient=".$dt['PATIENTID']['patient_id']."&encounter=".$encounterId."&_count=100");
+        $observ = $this->fhirApi->get('Observation', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId, '_count' => 100]);
         $obserResult = $observ->json();
       //dd($obserResult);
       //dd($obserResult);
@@ -882,11 +882,8 @@ if (data_get($obs, 'resource.code.coding.0.code') == '5290-2') {
 
 
         $dt['ANC']['anc_diagnosa'] = [];
-       $condition = Http::withToken($token)->get(
-    $server . "Condition?patient=" .
-    $dt['PATIENTID']['patient_id'] .
-    "&encounter=" . $encounterId .
-    "&_count=100"
+       $condition = $this->fhirApi->get(
+    'Condition', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId, '_count' => 100]
 );
 
 $kondisi = $condition->json();
@@ -913,11 +910,8 @@ if (($kondisi['total'] ?? 0) > 0) {
 }
 
 
-$procedure = Http::withToken($token)->get(
-    $server . "Procedure?patient=" .
-    $dt['PATIENTID']['patient_id'] .
-    "&encounter=" . $encounterId .
-    "&_count=100"
+$procedure = $this->fhirApi->get(
+    'Procedure', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId, '_count' => 100]
 );
 
 $prosedur = $procedure->json();
@@ -1002,8 +996,8 @@ if (($prosedur['total'] ?? 0) > 0) {
 // KOHORT
 // =========================================================
 
-$eCare = Http::withToken($token)->get(
-    $server . 'EpisodeOfCare',
+$eCare = $this->fhirApi->get(
+    'EpisodeOfCare',
     [
         'patient' => $dt['PATIENTID']['patient_id'],
     ]
@@ -1057,8 +1051,8 @@ if (
             // ENCOUNTER BERDASARKAN EPISODE OF CARE
             // =================================================
 
-            $visits = Http::withToken($token)->get(
-                $server . 'Encounter',
+            $visits = $this->fhirApi->get(
+                'Encounter',
                 [
                     'patient' => $dt['PATIENTID']['patient_id'],
                     'episode-of-care' => $episodeId,
@@ -1098,8 +1092,8 @@ if (
                 // OBSERVATION
                 // =================================================
 
-                $KHobserv = Http::withToken($token)->get(
-                    $server . 'Observation',
+                $KHobserv = $this->fhirApi->get(
+                    'Observation',
                     [
                         'patient' => $dt['PATIENTID']['patient_id'],
                         'encounter' => $encounterId,
@@ -1271,7 +1265,7 @@ if (
 
 
 
-        $ObservSTR= Http::withToken($token)->get($server."Observation?patient=".$dt['PATIENTID']['patient_id']."&encounter=".$encounterId);
+        $ObservSTR= $this->fhirApi->get('Observation', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId]);
         $data = $ObservSTR->json();
 
 
@@ -1656,8 +1650,7 @@ $dt['NEONATAL'] = NeonatalRecord::where('patient_id', $patient)->where('encounte
 print_r($KOB);
 echo "</pre>";
 */
-$ImnSTR = Http::withToken($token)
-    ->get($server."Immunization?patient=".$dt['PATIENTID']['patient_id']);
+$ImnSTR = $this->fhirApi->get('Immunization', ['patient' => $dt['PATIENTID']['patient_id']]);
 
 $dataImn = $ImnSTR->json();
 
@@ -1705,8 +1698,7 @@ if (!empty($dataImn['entry'])) {
     }
 }
 
-/* $anamnese = Http::withToken($token)
-    ->get($server."Condition?encounter=".$encounterId);
+/* $anamnese = $this->fhirApi->get('Condition', ['encounter' => $encounterId]);
 
 $resAnamnese = $anamnese->json();
 
@@ -1726,8 +1718,7 @@ if (!empty($resAnamnese['entry'])) {
     }
 }
 */
-$anamnese = Http::withToken($token)
-    ->get($server . "Condition?encounter=" . $encounterId);
+$anamnese = $this->fhirApi->get('Condition', ['encounter' => $encounterId]);
 
 $resAnamnese = $anamnese->json();
 
@@ -1883,7 +1874,7 @@ if (!empty($resAnamnese['entry'])) {
 
 
 
-         $plan = Http::withToken($token)->get($server."CarePlan?patient=".$dt['PATIENTID']['patient_id']."&encounter=".$encounterId);
+         $plan = $this->fhirApi->get('CarePlan', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId]);
          $rowPlan = $plan->json();
          if(isset($rowPlan['entry'])){
             foreach($rowPlan['entry'] as $k=>$pln){
@@ -1892,7 +1883,7 @@ if (!empty($resAnamnese['entry'])) {
             }
 
          }
-       $pncProcedure= Http::withToken($token)->get($server."Procedure?patient=".$dt['PATIENTID']['patient_id']."&encounter=".$encounterId);
+       $pncProcedure= $this->fhirApi->get('Procedure', ['patient' => $dt['PATIENTID']['patient_id'], 'encounter' => $encounterId]);
        $proceData = $pncProcedure->json();
        $dt['PNCPROC'] = [];
 

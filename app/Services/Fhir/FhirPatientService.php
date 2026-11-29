@@ -4,7 +4,6 @@ namespace App\Services\Fhir;
 use App\Models\FhirPatient;
 use App\Models\Fhir\FhirEncounter;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Fhir\FhirCondition;
 use App\Models\Fhir\FhirProcedure;
@@ -17,147 +16,23 @@ use RuntimeException;
 
 class FhirPatientService
 {
-    protected string $token;
     protected string $server;
 
     public function __construct(
-        protected FhirPatientMapper $mapper
+        protected FhirPatientMapper $mapper,
+        private FhirApiClient $fhirApi
     ) {
-        $this->token = trim(
-            (string) config('fhir.token')
-        );
-
-        $this->server = rtrim(
-            trim((string) config('fhir.base_url')),
-            '/'
-        );
-
-        if ($this->server === '') {
-            throw new RuntimeException(
-                'FHIR_API_URL belum dikonfigurasi.'
-            );
-        }
-
-        if ($this->token === '') {
-            throw new RuntimeException(
-                'FHIR_API_TOKEN kosong atau tidak terbaca.'
-            );
-        }
-
-        $parts = parse_url($this->server);
-
-        if (
-            ($parts['scheme'] ?? '') !== 'https' ||
-            strtolower((string) ($parts['host'] ?? '')) !==
-                'fhir.sisfomedika.co.id'
-        ) {
-            throw new RuntimeException(
-                'URL FHIR harus menggunakan HTTPS dan host resmi.'
-            );
-        }
+        $this->server = rtrim(trim((string) config('fhir.base_url')), '/');
     }
 
-    /**
-     * Request ke server FHIR.
-     */
     protected function request(string $url): array
     {
-        $parts = parse_url($url);
-
-        if (
-            !is_array($parts) ||
-            strtolower((string) ($parts['scheme'] ?? '')) !== 'https' ||
-            strtolower((string) ($parts['host'] ?? '')) !==
-                'fhir.sisfomedika.co.id'
-        ) {
-            throw new RuntimeException(
-                'URL request FHIR tidak valid atau tidak diizinkan.'
-            );
-        }
-
-        $response = Http::acceptJson()
-            ->withToken($this->token)
-            ->timeout((int) config('fhir.timeout', 60))
-            ->get($url);
-
-        if ($response->failed()) {
-            Log::error('FHIR Patient request gagal', [
-                'url' => $url,
-                'status' => $response->status(),
-            ]);
-
-            throw new RuntimeException(
-                'FHIR API gagal: HTTP ' . $response->status()
-            );
-        }
-
-        $data = $response->json();
-
-        if (!is_array($data)) {
-            throw new RuntimeException(
-                'Respons FHIR bukan JSON yang valid.'
-            );
-        }
-
-        return $data;
+        return $this->fhirApi->getPage($url)->json();
     }
 
-    /**
-     * Memastikan URL pagination menggunakan HTTPS
-     * dan host FHIR yang diizinkan.
-     */
-    protected function normalizeNextUrl(string $url): string
+    protected function normalizeNextUrl(string $url, ?string $currentUrl = null): string
     {
-        $url = trim($url);
-
-        if ($url === '') {
-            throw new RuntimeException(
-                'URL pagination FHIR kosong.'
-            );
-        }
-
-        $parts = parse_url($url);
-
-        if (!is_array($parts)) {
-            throw new RuntimeException(
-                'URL pagination FHIR tidak valid.'
-            );
-        }
-
-        if (empty($parts['host'])) {
-            $origin = 'https://fhir.sisfomedika.co.id';
-
-            if (str_starts_with($url, '/')) {
-                $url = $origin . $url;
-            } else {
-                $url = $this->server . '/' . ltrim($url, '/');
-            }
-
-            $parts = parse_url($url);
-        }
-
-        if (
-            strtolower((string) ($parts['host'] ?? '')) !==
-                'fhir.sisfomedika.co.id' ||
-            !in_array(
-                strtolower((string) ($parts['scheme'] ?? '')),
-                ['http', 'https'],
-                true
-            )
-        ) {
-            throw new RuntimeException(
-                'Host pagination FHIR tidak diizinkan.'
-            );
-        }
-
-        $path = $parts['path'] ?? '/';
-        $query = isset($parts['query'])
-            ? '?' . $parts['query']
-            : '';
-
-        return 'https://fhir.sisfomedika.co.id'
-            . $path
-            . $query;
+        return $this->fhirApi->normalizePageUrl($url, $currentUrl);
     }
 
     /**
@@ -222,7 +97,8 @@ class FhirPatientService
         foreach ($bundle['link'] ?? [] as $link) {
             if (($link['relation'] ?? null) === 'next') {
                 $nextUrl = $this->normalizeNextUrl(
-                    (string) ($link['url'] ?? '')
+                    (string) ($link['url'] ?? ''),
+                    $url
                 );
 
                 break;
