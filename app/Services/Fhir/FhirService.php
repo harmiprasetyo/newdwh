@@ -1,37 +1,24 @@
 <?php
 namespace App\Services\Fhir;
 
-use Illuminate\Support\Facades\Http;
-
 class FhirService
 {
-    protected $baseUrl;
-    protected $token;
-
-    public function __construct()
-    {
-        $this->baseUrl = env('FHIR_API_URL');
-        $this->token = env('FHIR_API_TOKEN');
-    }
+    public function __construct(private FhirApiClient $fhirApi) {}
 
     public function getPatient($nik)
     {
-        return Http::withToken($this->token)
-            ->get($this->baseUrl . "Patient?identifier=" . $nik)
-            ->json();
+        return $this->fhirApi->get('Patient', ['identifier' => $nik])->json();
     }
 
     public function getObservation($patientId, $encounterId)
     {
-        return Http::withToken($this->token)
-            ->get($this->baseUrl . "Observation?patient=$patientId&encounter=$encounterId")
-            ->json();
+        return $this->fhirApi->get('Observation', [
+            'patient' => $patientId, 'encounter' => $encounterId,
+        ])->json();
     }
 
     public function getCondition($encounterId)
     {
-        return Http::withToken($this->token)
-            ->get($this->baseUrl . "Condition?encounter=$encounterId")
-            ->json();
+        return $this->fhirApi->get('Condition', ['encounter' => $encounterId])->json();
     }
 }
