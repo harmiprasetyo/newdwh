@@ -250,12 +250,16 @@ Route::prefix('etpmb')
 
         Route::prefix('master')->group(function () {
 
-            Route::apiResource(
-                'master-tpmb',
-                MasterTpmbController::class
-            )->parameters([
-                'master-tpmb' => 'tpmb'
-            ]);
+          Route::apiResource(
+    'master-tpmb',
+    MasterTpmbController::class
+)
+    ->parameters([
+        'master-tpmb' => 'tpmb',
+    ])
+    ->scoped([
+        'tpmb' => 'kode_tpmb',
+    ]);
 
         });
 
