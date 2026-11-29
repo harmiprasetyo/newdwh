@@ -19,6 +19,7 @@ use Illuminate\Http\Client\Response;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -709,7 +710,7 @@ protected function normalizeFhirUrl(
      * HTTP error dilempar sebagai RuntimeException dengan status HTTP.
      */
 
-protected function request(string $url): array
+protected function request(string $url, bool $referenceLookup = false): array
 {
     $url = $this->normalizeFhirUrl($url);
 
@@ -780,12 +781,14 @@ protected function request(string $url): array
 
     if (!$response->successful()) {
 
+        if (!$referenceLookup || $response->status() !== 404) {
         Log::error(
             'FHIR request gagal.',
             [
                 'status' => $response->status(),
             ]
         );
+        }
 
         throw new RuntimeException(
             'FHIR API gagal: HTTP ' . $response->status()
@@ -858,7 +861,7 @@ protected function request(string $url): array
 
             // Hapus cursor lama hanya setelah memastikan bahwa cursor tersebut
             // memang cursor HAPI yang kedaluwarsa.
-            $this->saveCursor($resourceType, null);
+            // Keep the previous cursor until a replacement page is saved.
 
             $url = $this->initialSearchUrl($resourceType, $pageSize);
             $bundle = $this->request($url);
@@ -1074,7 +1077,7 @@ protected function request(string $url): array
 
     }
 
-    public function importEncounterReferences(): array
+    public function importEncounterReferences(bool $force = false): array
     {
         $references = [
             'Organization' => [],
@@ -1126,9 +1129,9 @@ protected function request(string $url): array
             });
 
         $stats = [
-            'organization' => ['found' => count($references['Organization']), 'saved' => 0, 'failed' => 0],
-            'practitioner' => ['found' => count($references['Practitioner']), 'saved' => 0, 'failed' => 0],
-            'location' => ['found' => count($references['Location']), 'saved' => 0, 'failed' => 0],
+            'organization' => ['found' => count($references['Organization']), 'saved' => 0, 'skipped' => 0, 'not_found' => 0, 'cached_not_found' => 0, 'failed' => 0],
+            'practitioner' => ['found' => count($references['Practitioner']), 'saved' => 0, 'skipped' => 0, 'not_found' => 0, 'cached_not_found' => 0, 'failed' => 0],
+            'location' => ['found' => count($references['Location']), 'saved' => 0, 'skipped' => 0, 'not_found' => 0, 'cached_not_found' => 0, 'failed' => 0],
         ];
 
         $resourceConfig = [
@@ -1138,10 +1141,29 @@ protected function request(string $url): array
         ];
 
         foreach ($resourceConfig as $resourceType => $config) {
-            foreach (array_keys($references[$resourceType]) as $fhirId) {
+            $ids = array_map('strval', array_keys($references[$resourceType]));
+            $existing = [];
+            if (!$force) {
+                $model = $config['model'];
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    foreach ($model::query()->whereIn('fhir_id', $chunk)->pluck('fhir_id') as $id) {
+                        $existing[(string) $id] = true;
+                    }
+                }
+            }
+            foreach ($ids as $fhirId) {
+                $cacheKey = 'fhir:reference:404:' . hash('sha256', $this->server . '|' . $resourceType . '|' . $fhirId);
                 try {
+                    if (!$force && isset($existing[$fhirId])) {
+                        $stats[$config['key']]['skipped']++;
+                        continue;
+                    }
+                    if (!$force && Cache::has($cacheKey)) {
+                        $stats[$config['key']]['cached_not_found']++;
+                        continue;
+                    }
                     $url = $this->server . '/' . $resourceType . '/' . rawurlencode($fhirId);
-                    $resource = $this->request($url);
+                    $resource = $this->request($url, true);
 
                     if (
                         ($resource['resourceType'] ?? null) !== $resourceType ||
@@ -1153,7 +1175,17 @@ protected function request(string $url): array
                     $this->saveReferenceResource($resourceType, $resource);
 
                     $stats[$config['key']]['saved']++;
+                    Cache::forget($cacheKey);
                 } catch (Throwable $e) {
+                    if ($e instanceof RuntimeException && $e->getMessage() === 'FHIR API gagal: HTTP 404') {
+                        Cache::put($cacheKey, true, now()->addHours(24));
+                        $stats[$config['key']]['not_found']++;
+                        Log::warning('FHIR reference tidak ditemukan; retry setelah 24 jam', [
+                            'resource_type' => $resourceType,
+                            'fhir_id' => $fhirId,
+                        ]);
+                        continue;
+                    }
                     $stats[$config['key']]['failed']++;
 
                     Log::warning('FHIR reference import gagal', [
@@ -1543,29 +1575,26 @@ protected function request(string $url): array
      * Jalankan satu batch Patient, Encounter, Observation,
      * lalu sinkronkan referensi dari Encounter yang tersimpan.
      */
-   public function run(): array
-{
-    $patient = $this->importPatient();
-    $encounter = $this->importEncounter();
-    $observation = $this->importObservation();
-
-    $condition = $this->importCondition();
-    $procedure = $this->importProcedure();
-    $immunization = $this->importImmunization();
-    $references = $this->importEncounterReferences();
-    $backfill = $this->backfillObservationReferences();
-
-    return [
-        'patient' => $patient,
-        'encounter' => $encounter,
-        'observation' => $observation,
-        'condition' => $condition,
-        'procedure' => $procedure,
-        'immunization' => $immunization,
-        'references' => $references,
-        'observation_references_updated' => $backfill,
-    ];
-}
+    public function run(bool $force = false): array
+    {
+        $map = [
+            'Patient' => 'importPatient', 'Encounter' => 'importEncounter',
+            'Observation' => 'importObservation', 'Condition' => 'importCondition',
+            'Procedure' => 'importProcedure', 'Immunization' => 'importImmunization',
+        ];
+        $result = [];
+        foreach ($map as $type => $method) {
+            $state = DB::table('fhir_sync_states')->where('resource_type', $type)->first();
+            if (!$force && $state && !$state->next_url && $state->last_completed_at) {
+                $result[strtolower($type)] = ['saved' => 0, 'skipped' => true, 'has_next_page' => false];
+                continue;
+            }
+            $result[strtolower($type)] = $this->{$method}();
+        }
+        $result['references'] = $this->importEncounterReferences($force);
+        $result['observation_references_updated'] = $this->backfillObservationReferences();
+        return $result;
+    }
 
     /**
      * Incremental sync. Independent of historical fhir_sync_states.
