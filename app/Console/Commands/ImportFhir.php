@@ -7,7 +7,7 @@ use Throwable;
 
 class ImportFhir extends Command
 {
-    protected $signature = 'fhir:import';
+    protected $signature = 'fhir:import {--force : Ulangi resource selesai dan abaikan cache reference}';
 
     protected $description =
         'Import FHIR Patient, Encounter, Observation, Condition, Procedure, Immunization dan References';
@@ -18,7 +18,7 @@ class ImportFhir extends Command
             $this->info('Memulai proses import FHIR...');
             $this->newLine();
 
-            $result = $service->run();
+            $result = $service->run((bool) $this->option('force'));
 
             $hasError = false;
 
@@ -51,6 +51,11 @@ class ImportFhir extends Command
                         ($data['error'] ?? 'Unknown error')
                     );
 
+                    continue;
+                }
+
+                if ($data['skipped'] ?? false) {
+                    $this->line("{$label}: dilewati (historical selesai)");
                     continue;
                 }
 
@@ -103,15 +108,21 @@ class ImportFhir extends Command
                     $found = $stats['found'] ?? 0;
                     $saved = $stats['saved'] ?? 0;
                     $failed = $stats['failed'] ?? 0;
+                    $skipped = $stats['skipped'] ?? 0;
+                    $missing = $stats['not_found'] ?? 0;
+                    $cached = $stats['cached_not_found'] ?? 0;
 
                     $this->line(
                         ucfirst($type) .
                         " | ditemukan: {$found}" .
                         " | disimpan: {$saved}" .
+                        " | lokal: {$skipped}" .
+                        " | 404: {$missing}" .
+                        " | 404 cache: {$cached}" .
                         " | gagal: {$failed}"
                     );
 
-                    if ($failed > 0) {
+                    if ($failed + $missing + $cached > 0) {
                         $hasError = true;
                     }
                 }
