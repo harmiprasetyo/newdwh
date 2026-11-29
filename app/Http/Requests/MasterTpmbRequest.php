@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Requests;
 
 use App\Models\MasterTpmb;
@@ -21,14 +20,37 @@ class MasterTpmbRequest extends FormRequest
      */
     public function rules(): array
     {
-        $required = $this->isMethod('PATCH')
-            ? 'sometimes|required'
-            : 'required';
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI BERDASARKAN HTTP METHOD
+        |--------------------------------------------------------------------------
+        |
+        | POST  : Field wajib diisi.
+        | PUT   : Field wajib diisi.
+        | PATCH : Field hanya divalidasi apabila dikirim.
+        |
+        */
 
-        // Mendapatkan model melalui Route Model Binding.
+        $required = $this->isMethod('PATCH')
+            ? ['sometimes', 'required']
+            : ['required'];
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | ROUTE MODEL BINDING
+        |--------------------------------------------------------------------------
+        */
+
         $tpmb = $this->route('tpmb');
 
-        // Validasi unique kode TPMB.
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI UNIQUE KODE TPMB
+        |--------------------------------------------------------------------------
+        */
+
         $uniqueKodeTpmb = Rule::unique(
             'master_tpmb',
             'kode_tpmb'
@@ -42,6 +64,13 @@ class MasterTpmbRequest extends FormRequest
             );
         }
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDATION RULES
+        |--------------------------------------------------------------------------
+        */
+
         return [
             'fhir_id' => [
                 'sometimes',
@@ -51,14 +80,14 @@ class MasterTpmbRequest extends FormRequest
             ],
 
             'kode_tpmb' => [
-                $required,
+                ...$required,
                 'string',
                 'max:50',
                 $uniqueKodeTpmb,
             ],
 
             'kodeFaskes' => [
-                $required,
+                ...$required,
                 'string',
                 'max:50',
                 Rule::exists(
@@ -68,13 +97,13 @@ class MasterTpmbRequest extends FormRequest
             ],
 
             'nama_tpmb' => [
-                $required,
+                ...$required,
                 'string',
                 'max:255',
             ],
 
             'alamat_tpmb' => [
-                $required,
+                ...$required,
                 'string',
             ],
 
