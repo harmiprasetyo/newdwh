@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
-use GuzzleHttp\Psr7\Uri;
-use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -32,20 +30,7 @@ class FhirImportService
     public function __construct(
         protected FhirPatientMapper $patientMapper
     ) {
-        $this->server = rtrim(trim((string) config('fhir.base_url')), '/');
-        $parts = parse_url($this->server);
-
-        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https'
-            || !in_array(strtolower($parts['host'] ?? ''), [
-                'fhir.sisfomedika.co.id',
-                'portaldwh-dev.sisfomedika.co.id',
-                'dinkesdw.bogorkab.go.id',
-                'datakesehatan.bekasikota.go.id'
-            ], true) || isset($parts['user']) || isset($parts['pass'])
-            || isset($parts['query']) || isset($parts['fragment'])
-            || (isset($parts['port']) && $parts['port'] !== 443)) {
-            throw new RuntimeException('FHIR_API_URL harus menggunakan HTTPS dan host resmi.');
-        }
+        $this->server = app(FhirUrlPolicy::class)->baseUrl();
     }
 
 /**
@@ -587,123 +572,9 @@ public function importImmunization(?array $page = null): array
      * Normalisasi URL agar token hanya dikirim ke host FHIR yang diizinkan.
      */
 
-protected function normalizeFhirUrl(
-    string $url,
-    ?string $currentUrl = null
-): string {
-
-    $url = trim($url);
-
-    if ($url === '') {
-        throw new RuntimeException(
-            'URL FHIR kosong.'
-        );
-    }
-
-    $base = new Uri($this->server . '/');
-
-    $uri = UriResolver::resolve(
-        new Uri($currentUrl ?? (string) $base),
-        new Uri($url)
-    );
-
-    $prefix = rtrim($base->getPath(), '/') . '/';
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validasi host dan keamanan URL
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        !in_array($uri->getScheme(), ['http', 'https'], true)
-        || $uri->getHost() !== $base->getHost()
-        || $uri->getUserInfo() !== ''
-        || (
-            $uri->getPort() !== null
-            && $uri->getPort() !== 443
-        )
-    ) {
-        throw new RuntimeException(
-            'Host atau URL FHIR tidak diizinkan.'
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Normalisasi pagination FHIR Gateway
-    |--------------------------------------------------------------------------
-    |
-    | URL dari server:
-    | http://portaldwh-dev.sisfomedika.co.id/fhir?_getpages=...
-    |
-    | URL yang digunakan:
-    | https://portaldwh-dev.sisfomedika.co.id/data/?_getpages=...
-    |
-    */
-
-    $path = $uri->getPath();
-
-    if (
-        $base->getHost() === 'portaldwh-dev.sisfomedika.co.id'
-        && $prefix === '/data/'
-        && rtrim($path, '/') === '/fhir'
-    ) {
-
-        parse_str($uri->getQuery(), $query);
-
-        if (
-            !isset($query['_getpages'])
-            || !is_string($query['_getpages'])
-            || trim($query['_getpages']) === ''
-        ) {
-            throw new RuntimeException(
-                'Pagination cursor FHIR tidak valid.'
-            );
-        }
-
-        $uri = $uri->withPath($prefix);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Normalisasi protocol
-    |--------------------------------------------------------------------------
-    */
-
-    $uri = $uri
-        ->withScheme('https')
-        ->withPort($base->getPort())
-        ->withFragment('');
-
-    /*
-    |--------------------------------------------------------------------------
-    | Normalisasi base path
-    |--------------------------------------------------------------------------
-    */
-
-    if ($uri->getPath() === rtrim($prefix, '/')) {
-        $uri = $uri->withPath($prefix);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validasi final URL
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        $uri->getScheme() !== 'https'
-        || $uri->getHost() !== $base->getHost()
-        || $uri->getPort() !== $base->getPort()
-        || !str_starts_with($uri->getPath(), $prefix)
-    ) {
-        throw new RuntimeException(
-            'Host atau path URL FHIR tidak diizinkan.'
-        );
-    }
-
-    return (string) $uri;
+protected function normalizeFhirUrl(string $url, ?string $currentUrl = null): string
+{
+    return app(FhirUrlPolicy::class)->normalizePageUrl($url, $currentUrl);
 }
 
 
