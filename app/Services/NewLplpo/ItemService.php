@@ -379,37 +379,55 @@ public function find($id)
     }
 
     /** Rumus baseline bersama untuk input manual dan copy massal. */
-    private function baselineValues(?object $source): array
-    {
-        $awalPkd = (int) ($source->stok_akhir_program_pkd ?? 0);
-        $awalJkn = (int) ($source->stok_akhir_jkn ?? 0);
-        $terimaPkd = (int) ($source->total_pemberian_pkd ?? 0);
-        $terimaJkn = (int) ($source->total_pemberian_jkn ?? 0);
-        $pakaiPkd = (int) ($source->pemakaian_program_pkd ?? 0);
-        $pakaiJkn = (int) ($source->pemakaian_jkn ?? 0);
-        $expiredPkd = (int) ($source->item_expired_pkd ?? 0);
-        $expiredJkn = (int) ($source->item_expired_jkn ?? 0);
-        $sediaPkd = $awalPkd + $terimaPkd;
-        $sediaJkn = $awalJkn + $terimaJkn;
+  /**
+ * Rumus baseline bersama untuk input manual dan copy massal.
+ */
+private function baselineValues(?object $source): array
+{
+    // Stok awal berdasarkan stok akhir bulan sebelumnya.
+    $awalPkd = (int) ($source->stok_akhir_program_pkd ?? 0);
+    $awalJkn = (int) ($source->stok_akhir_jkn ?? 0);
 
-        return [
-            'stok_awal_progam_pkd' => $awalPkd,
-            'stok_awal_jkn' => $awalJkn,
-            'penerimaan_program_pkd' => $terimaPkd,
-            'penerimaan_jkn' => $terimaJkn,
-            'persediaan_program_pkd' => $sediaPkd,
-            'persediaan_jkn' => $sediaJkn,
-            'pemakaian_program_pkd' => $pakaiPkd,
-            'pemakaian_jkn' => $pakaiJkn,
-            'item_expired_pkd' => $expiredPkd,
-            'item_expired_jkn' => $expiredJkn,
-            'stok_akhir_program_pkd' => $sediaPkd - $pakaiPkd - $expiredPkd,
-            'stok_akhir_jkn' => $sediaJkn - $pakaiJkn - $expiredJkn,
-            'permintaan' => 0,
-            'pemberian_program_pkd' => 0,
-            'pemberian_jkn' => 0,
-        ];
-    }
+    // Penerimaan berdasarkan total pemberian bulan sebelumnya.
+    $terimaPkd = (int) ($source->total_pemberian_pkd ?? 0);
+    $terimaJkn = (int) ($source->total_pemberian_jkn ?? 0);
+
+    // Pemakaian bulan berjalan diinput oleh pengguna.
+    $pakaiPkd = 0;
+    $pakaiJkn = 0;
+
+    // Expired/Retur bulan berjalan diinput oleh pengguna.
+    $expiredPkd = 0;
+    $expiredJkn = 0;
+
+    // Perhitungan persediaan.
+    $sediaPkd = $awalPkd + $terimaPkd;
+    $sediaJkn = $awalJkn + $terimaJkn;
+
+    return [
+        'stok_awal_progam_pkd'    => $awalPkd,
+        'stok_awal_jkn'           => $awalJkn,
+
+        'penerimaan_program_pkd'  => $terimaPkd,
+        'penerimaan_jkn'          => $terimaJkn,
+
+        'persediaan_program_pkd'  => $sediaPkd,
+        'persediaan_jkn'          => $sediaJkn,
+
+        'pemakaian_program_pkd'   => $pakaiPkd,
+        'pemakaian_jkn'           => $pakaiJkn,
+
+        'item_expired_pkd'        => $expiredPkd,
+        'item_expired_jkn'        => $expiredJkn,
+
+        'stok_akhir_program_pkd'  => $sediaPkd - $pakaiPkd - $expiredPkd,
+        'stok_akhir_jkn'          => $sediaJkn - $pakaiJkn - $expiredJkn,
+
+        'permintaan'             => 0,
+        'pemberian_program_pkd'   => 0,
+        'pemberian_jkn'          => 0,
+    ];
+}
 
     public function copyPreviousMonthItems($reportId)
     {
