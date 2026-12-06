@@ -1,10 +1,10 @@
-<tr>
+<tr class="pemberian-item" data-program="{{ $programName }}">
 
      <td class="text-center">
         {{ $no + 1 }}
     </td>
 
-    <td>{{ optional($item->program)->program_name }}</td>
+    <td>{{ $programName }}</td>
 
     <td>{{ $item->kode_obat }}</td>
 
@@ -78,25 +78,14 @@
         {{ number_format($item->permintaan) }}
     </td>
 
-    <td class="text-end">
-        {{ number_format($item->pemberian_program_pkd) }}
+    <td class="text-end pemberian-cell">
+        @if(strtoupper((string) $report->report_status) === 'VERIFIED')
+            <button type="button" class="pemberian-edit" data-url="{{ route('newlplpo.pemberian.item.update', $item->id) }}"
+                data-value="{{ $item->pemberian_program_pkd }}" aria-label="Ubah pemberian {{ $item->nama_obat }}">
+                {{ $item->pemberian_program_pkd === null ? '—' : number_format($item->pemberian_program_pkd) }}
+            </button>
+        @else
+            {{ number_format($item->pemberian_program_pkd) }}
+        @endif
     </td>
-
-
-
-    <td class="text-center">
-
-       <button
-    type="button"
-    class="btn btn-warning btn-sm btnPemberian"
-    data-id="{{ $item->id }}"
-    data-obat="{{ $item->nama_obat }}"
-    data-kode="{{ $item->kode_obat }}"
-    data-pkd="{{ $item->pemberian_program_pkd }}"
-    data-jkn="{{ $item->pemberian_jkn }}">
-    <i class="bi bi-pencil"></i>
-</button>
-
-    </td>
-
 </tr>

@@ -1,0 +1,19 @@
+ .pemberian-scroll { max-height:65vh; overflow:auto; position:relative; }
+#pemberianTable { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; }
+#pemberianTable th, #pemberianTable td { white-space:nowrap; vertical-align:middle; }
+#pemberianTable thead th { position:sticky; top:0; z-index:4; background:#d1e7dd; }
+#pemberianTable thead tr:nth-child(2) th { top:var(--header-height, 30px); }
+#pemberianTable .freeze-cell { position:sticky; left:var(--freeze-left); z-index:2; background:#fff; }
+#pemberianTable thead .freeze-cell { z-index:6; background:#d1e7dd; }
+#pemberianTable .freeze-last { box-shadow:2px 0 3px #0003; }
+#pemberianTable .program-group td { background:#cfe2ff; }
+#pemberianTable .program-group strong { position:sticky; left:8px; }
+.pemberian-cell { min-width:110px; }
+.pemberian-edit, .pemberian-example { background:#fff3cd; color:#212529; border:1px solid #e6d9a0; border-radius:4px; padding:3px 8px; }
+.pemberian-edit { width:100%; text-align:right; cursor:text; }
+.pemberian-edit.is-saved { background:#d1e7dd; }
+.pemberian-edit.is-failed { background:#f8d7da; }
+.pemberian-input { width:100%; min-width:90px; text-align:right; }
+#pemberianTable tr[hidden] { display:none !important; }
+
+.pemberian-edit[hidden] { display:none !important; }
