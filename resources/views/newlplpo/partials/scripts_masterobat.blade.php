@@ -608,6 +608,15 @@ const tableObat = $('#tblMasterObat').DataTable({
                     );
 
 
+                // Baseline pemakaian dan expired dari laporan FINAL pertama.
+                [
+                    'pemakaian_program_pkd', 'pemakaian_jkn',
+                    'item_expired_pkd', 'item_expired_jkn'
+                ].forEach(function (field) {
+                    $('[name="' + field + '"]').val(res[field] ?? 0);
+                });
+                validasiPerhitungan();
+
                 /*
                  * Setting stok minimum/optimum
                  * jika tersedia

@@ -1171,6 +1171,8 @@ Route::prefix('program')
         Route::get('/{id}',[LplpoPemberianController::class,'detail'])->name('detail');
         Route::post('/item/{id}',[LplpoPemberianController::class,'updatePemberian'])->name('item.update');
         Route::post('/{id}/finish',[LplpoPemberianController::class,'finish'])->name('finish');
+        Route::post('/{id}/cancel-verification', [LplpoPemberianController::class, 'cancelVerification'])
+            ->middleware('auth')->name('cancel-verification');
     });
 
 
