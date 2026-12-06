@@ -46,9 +46,7 @@
 
     <div class="submenu">
 
-        <a href="{{ route('newlplpo.create') }}">
-            ➜ Membuat LPLPO
-        </a>
+
 
         <a href="{{ route('newlplpo.laporan') }}">
             ➜ Daftar LPLPO Baru
@@ -180,9 +178,13 @@
 
     <div class="submenu">
 
-        <a href="{{ route('newlplpo.create') }}">
-            ➜ Membuat LPLPO
-        </a>
+       <a href="{{ route('newlplpo.create') }}">
+    ➜ Membuat LPLPO
+</a>
+
+<a href="{{ route('newlplpo.susulan.create') }}">
+    ➜ Membuat LPLPO Susulan
+</a>
 
         <a href="{{ route('newlplpo.laporan') }}">
             ➜ Daftar LPLPO Baru

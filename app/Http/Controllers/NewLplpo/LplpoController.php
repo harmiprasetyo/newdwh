@@ -83,7 +83,7 @@ class LplpoController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function create()
+    /*public function create()
     {
 
         $programs =
@@ -131,6 +131,77 @@ class LplpoController extends Controller
         );
 
     }
+*/
+
+/*
+|--------------------------------------------------------------------------
+| BUAT LPLPO REGULER
+|--------------------------------------------------------------------------
+*/
+
+public function create()
+{
+    return $this->createReport(
+        Report::JENIS_REGULER
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| BUAT LPLPO SUSULAN
+|--------------------------------------------------------------------------
+*/
+
+public function createSusulan()
+{
+    return $this->createReport(
+        Report::JENIS_SUSULAN
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| FORM CREATE REPORT
+|--------------------------------------------------------------------------
+*/
+
+private function createReport(string $jenisLplpo)
+{
+    $programs = Program::orderBy('program_name')
+        ->get();
+
+    $kodeFaskes = session('kodeFaskes');
+
+    $faskes = MasterFaskes::with([
+        'type',
+        'provinsi',
+        'kota',
+        'kecamatan',
+    ])
+        ->where('kodeFaskes', $kodeFaskes)
+        ->firstOrFail();
+
+    $nomorLplpo = 'LPLPO-'
+        . $kodeFaskes
+        . '-'
+        . Carbon::now()->format('YdmHis');
+
+    return view('newlplpo.buatlplpo', [
+
+        'programs' => $programs,
+
+        'nomorLplpo' => $nomorLplpo,
+
+        'faskes' => $faskes,
+
+        'jenisLplpo' => $jenisLplpo,
+
+        'mode' => 'create',
+
+    ]);
+}
 
 
     /*
@@ -138,7 +209,7 @@ class LplpoController extends Controller
     | STORE REPORT
     |--------------------------------------------------------------------------
     */
-
+/*
     public function store(
         Request $request
     ) {
@@ -217,7 +288,137 @@ class LplpoController extends Controller
             );
 
     }
+*/
 
+/*
+|--------------------------------------------------------------------------
+| STORE LPLPO REGULER
+|--------------------------------------------------------------------------
+*/
+
+public function store(Request $request)
+{
+    return $this->storeReport(
+        $request,
+        Report::JENIS_REGULER
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| STORE LPLPO SUSULAN
+|--------------------------------------------------------------------------
+*/
+
+public function storeSusulan(Request $request)
+{
+    return $this->storeReport(
+        $request,
+        Report::JENIS_SUSULAN
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| STORE REPORT
+|--------------------------------------------------------------------------
+*/
+
+private function storeReport(
+    Request $request,
+    string $jenisLplpo
+) {
+
+    $validated = $request->validate([
+
+        'bulan' => [
+            'required',
+            'integer',
+            'min:1',
+            'max:12',
+        ],
+
+        'tahun' => [
+            'required',
+            'integer',
+            'min:2000',
+            'max:2100',
+        ],
+
+        'nomor_lplpo' => [
+            'required',
+            'string',
+            'max:255',
+        ],
+
+    ]);
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | IDENTITAS FASKES
+    |--------------------------------------------------------------------------
+    */
+
+    $kodeFaskes = session('kodeFaskes');
+
+    $faskes = MasterFaskes::where(
+        'kodeFaskes',
+        $kodeFaskes
+    )->firstOrFail();
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | DATA REPORT
+    |--------------------------------------------------------------------------
+    */
+
+    $data = [
+
+        'kode_faskes' => $faskes->kodeFaskes,
+
+        'nama_faskes' => $faskes->namaFaskes,
+
+        'bulan' => $validated['bulan'],
+
+        'tahun' => $validated['tahun'],
+
+        'nomor_lplpo' => $validated['nomor_lplpo'],
+
+        'jenis_lplpo' => $jenisLplpo,
+
+    ];
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CREATE REPORT
+    |--------------------------------------------------------------------------
+    */
+
+    $report = $this->service->create($data);
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | REDIRECT
+    |--------------------------------------------------------------------------
+    */
+
+    return redirect()
+
+        ->route('newlplpo.edit', $report->id)
+
+        ->with(
+            'success',
+            $report->isSusulan()
+                ? 'LPLPO Susulan berhasil dibuat.'
+                : 'Laporan berhasil dibuat.'
+        );
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -245,25 +446,37 @@ class LplpoController extends Controller
         |
         */
 
-        if (
-            in_array(
-                $report->report_status,
-                ['DRAFT', 'REJECTED'],
-                true
-            )
-            &&
-            !Item::where(
-                'report_id',
-                $report->id
-            )->exists()
-        ) {
+      /*
+|--------------------------------------------------------------------------
+| COPY ITEM BULAN SEBELUMNYA
+|--------------------------------------------------------------------------
+|
+| Hanya berlaku untuk LPLPO Reguler.
+| LPLPO Susulan selalu dimulai dengan tabel kosong.
+|
+*/
 
-            $this->itemService
-                ->copyPreviousMonthItems(
-                    $report->id
-                );
+if (
+    $report->isReguler()
+    &&
+    in_array(
+        $report->report_status,
+        ['DRAFT', 'REJECTED'],
+        true
+    )
+    &&
+    !Item::where(
+        'report_id',
+        $report->id
+    )->exists()
+) {
 
-        }
+    $this->itemService
+        ->copyPreviousMonthItems(
+            $report->id
+        );
+
+}
 
 
         /*
@@ -309,7 +522,7 @@ class LplpoController extends Controller
             ->firstOrFail();
 
 
-        return view(
+       /* return view(
             'newlplpo.buatlplpo',
             [
 
@@ -332,7 +545,28 @@ class LplpoController extends Controller
                     'edit'
 
             ]
-        );
+        );*/
+
+        return view(
+    'newlplpo.buatlplpo',
+    [
+
+        'report' => $report,
+
+        'items' => $items,
+
+        'programs' => $programs,
+
+        'faskes' => $faskes,
+
+        'nomorLplpo' => $report->nomor_lplpo,
+
+        'jenisLplpo' => $report->jenis_lplpo,
+
+        'mode' => 'edit',
+
+    ]
+);
 
     }
 
