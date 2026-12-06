@@ -80,13 +80,50 @@ class LplpoPemberianController extends Controller
         return '<a href="'.route('newlplpo.pemberian.detail',$row->id).'"
                     class="btn btn-primary btn-sm">
                     <i class="bi bi-eye"></i>
-                </a>';
+                </a> <button type="button"
+                    class="btn btn-danger btn-sm btn-cancel-verification"
+                    data-url="'.e(route('newlplpo.pemberian.cancel-verification', $row->id)).'"
+                    title="Batalkan Verifikasi" aria-label="Batalkan Verifikasi">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>';
 
     })
 
     ->rawColumns(['status_badge','action'])
 
     ->make(true);
+    }
+
+    /** Kembalikan laporan ke verifikasi tanpa mengubah pemberian obat. */
+    public function cancelVerification($id)
+    {
+        $user = Auth::user();
+        abort_unless($user && in_array((int) $user->groupid, [1, 2], true), 403);
+        abort_if(trim((string) $user->kodeKota) === '', 403);
+
+        return DB::transaction(function () use ($id, $user) {
+            $report = Report::query()
+                ->whereKey($id)
+                ->whereIn('kode_faskes', MasterFaskes::query()
+                    ->where('kodeKabupaten', $user->kodeKota)
+                    ->select('kodeFaskes'))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (strtoupper((string) $report->report_status) !== 'VERIFIED') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Hanya laporan VERIFIED yang dapat dibatalkan.'
+                ], 409);
+            }
+
+            $report->update(['report_status' => 'SUBMITED']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Verifikasi dibatalkan. Laporan kembali ke tahap verifikasi.'
+            ]);
+        });
     }
 
     /**
@@ -123,7 +160,15 @@ class LplpoPemberianController extends Controller
 }*/
 public function detail($id)
 {
-    $report = Report::findOrFail($id);
+    $report = $this->scopedReport($id)->with('kunjungan')->firstOrFail();
+    if ($report->isSusulan()) {
+        $reguler = Report::with('kunjungan')
+            ->where('kode_faskes', $report->kode_faskes)
+            ->where('bulan', $report->bulan)->where('tahun', $report->tahun)
+            ->where('jenis_lplpo', Report::JENIS_REGULER)->whereHas('kunjungan')
+            ->orderByRaw('created_at IS NULL')->orderBy('created_at')->orderBy('id')->first();
+        $report->setRelation('kunjungan', $reguler?->kunjungan);
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -263,113 +308,62 @@ public function detail($id)
      */
 
 
-public function updatePemberian(Request $request, $id)
+private function scopedReport($id)
 {
-    $request->validate([
-        'pemberian_program_pkd' => 'required|numeric|min:0',
-        'pemberian_jkn'         => 'required|numeric|min:0',
-    ]);
-
-    $item = Item::findOrFail($id);
-
-    // Validasi tidak boleh melebihi permintaan
-    $totalPemberian = $request->pemberian_program_pkd + $request->pemberian_jkn;
-
- /*   if ($totalPemberian > $item->permintaan) {
-        return response()->json([
-            'message' => 'Total pemberian tidak boleh melebihi jumlah permintaan.'
-        ], 422);
-    }*/
-
-    $item->update([
-        'pemberian_program_pkd' => $request->pemberian_program_pkd,
-        'pemberian_jkn'         => $request->pemberian_jkn,
-    ]);
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Pemberian berhasil disimpan.'
-    ]);
+    $user = Auth::user();
+    abort_unless($user && in_array((int) $user->groupid, [1, 2], true), 403);
+    abort_if(trim((string) $user->kodeKota) === '', 403);
+    return Report::whereKey($id)->whereIn('kode_faskes', MasterFaskes::query()
+        ->where('kodeKabupaten', $user->kodeKota)->select('kodeFaskes'));
 }
 
-    /**
-     * Finalisasi pemberian
-     * (Tahap III)
-     */
+private function lockedVerifiedReport($id)
+{
+    $report = $this->scopedReport($id)->lockForUpdate()->firstOrFail();
+    abort_unless(strtoupper((string) $report->report_status) === 'VERIFIED', 409,
+        'Laporan tidak lagi berstatus VERIFIED. Muat ulang halaman.');
+    return $report;
+}
 
+public function updatePemberian(Request $request, $id)
+{
+    $data = $request->validate(['pemberian_program_pkd' => 'required|integer|min:0|max:2147483647']);
+    return DB::transaction(function () use ($id, $data) {
+        $item = Item::findOrFail($id);
+        $report = $this->lockedVerifiedReport($item->report_id);
+        $item = Item::where('report_id', $report->id)->whereKey($id)->lockForUpdate()->firstOrFail();
+        $item->update($data);
+        return response()->json(['success' => true, 'value' => $item->pemberian_program_pkd,
+            'message' => 'Pemberian berhasil disimpan.']);
+    });
+}
 
 public function finish($id)
 {
-    DB::beginTransaction();
-
-    try {
-
-        $report = Report::findOrFail($id);
-
-        $belumDiisi = Item::where('report_id', $id)
-            ->where(function ($q) {
-                $q->whereNull('pemberian_program_pkd')
-                  ->orWhereNull('pemberian_jkn');
-            })
-            ->count();
-
-        if ($belumDiisi > 0) {
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Masih ada item obat yang belum diinput pemberiannya.'
-            ], 422);
-
+    return DB::transaction(function () use ($id) {
+        $report = $this->lockedVerifiedReport($id);
+        $belumDiisi = Item::where('report_id', $id)->where(function ($q) {
+            $q->whereNull('pemberian_program_pkd')->orWhereNull('pemberian_jkn');
+        })->exists();
+        if ($belumDiisi) {
+            return response()->json(['success' => false,
+                'message' => 'Masih ada item obat yang belum diinput pemberiannya.'], 422);
         }
-
-        $report->update([
-            'report_status' => 'FINAL'
-        ]);
-
-        DB::commit();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Laporan berhasil diselesaikan.'
-        ]);
-
-    } catch (\Exception $e) {
-
-        DB::rollBack();
-
-        return response()->json([
-            'success' => false,
-            'message' => $e->getMessage()
-        ], 500);
-
-    }
+        $report->update(['report_status' => 'FINAL']);
+        return response()->json(['success' => true, 'message' => 'Laporan berhasil diselesaikan.']);
+    });
 }
-
 
 public function tambahObat(Request $request, $reportId)
 {
     $request->validate([
         'kode_obat' => 'required',
         'program_id' => 'required|integer',
-        'jumlah_pemberian' => 'required|integer|min:1',
+        'jumlah_pemberian' => 'required|integer|min:1|max:2147483647',
     ]);
 
-    $report = Report::findOrFail($reportId);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Pastikan laporan belum FINAL
-    |--------------------------------------------------------------------------
-    */
-
-    if ($report->report_status === 'FINAL') {
-
-        return response()->json([
-            'success' => false,
-            'message' => 'Laporan sudah FINAL dan tidak dapat ditambahkan obat.'
-        ], 422);
-
-    }
+    return DB::transaction(function () use ($request, $reportId) {
+    $report = $this->lockedVerifiedReport($reportId);
 
     /*
     |--------------------------------------------------------------------------
@@ -496,5 +490,6 @@ public function tambahObat(Request $request, $reportId)
         'data' => $item
 
     ]);
+    });
 }
 }
