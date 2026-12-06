@@ -29,186 +29,30 @@ public function find($id)
     */
 
     public function defaultValue($reportId, $kodeObat, $programId)
-{
-    $report = Report::findOrFail($reportId);
+    {
+        $report = Report::findOrFail($reportId);
+        $baseline = $report->isReguler()
+            ? $this->previousMonthBaseline($report, $kodeObat, $programId)->first()
+            : null;
 
-    /*
-    |--------------------------------------------------------------------------
-    | PERIODE SEBELUMNYA
-    |--------------------------------------------------------------------------
-    */
+        $values = $this->baselineValues($baseline);
+        // Pertahankan kontrak JSON lama (nama kolom DB berbeda).
+        $values['stok_awal_program_pkd'] = $values['stok_awal_progam_pkd'];
 
-    $periode = Carbon::create(
-        $report->tahun,
-        $report->bulan,
-        1
-    )->subMonth();
+        $stokMinimal = StokMinimalObat::query()
+            ->where('kode_obat', $kodeObat)
+            ->where('kodeFaskes', $report->kode_faskes)
+            ->where('tahun', $report->tahun)->first();
+        $obat = MasterDataObat::where('kode_obat', $kodeObat)->first();
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | CARI ITEM BULAN SEBELUMNYA
-    |--------------------------------------------------------------------------
-    */
-
-    $item = Item::query()
-
-        ->select('new_lplpo_itemlist.*')
-
-        ->join(
-            'new_lplpo_reports',
-            'new_lplpo_reports.id',
-            '=',
-            'new_lplpo_itemlist.report_id'
-        )
-
-        ->where(
-            'new_lplpo_reports.kode_faskes',
-            $report->kode_faskes
-        )
-
-        ->where(
-            'new_lplpo_reports.report_status',
-            'FINAL'
-        )
-
-        ->where(
-            'new_lplpo_itemlist.kode_obat',
-            $kodeObat
-        )
-
-        ->where(
-            'new_lplpo_itemlist.program_id',
-            $programId
-        )
-
-        ->where(
-            'new_lplpo_reports.id',
-            '<>',
-            $reportId
-        )
-
-        ->where(function ($q) use ($periode) {
-
-            $q->where(
-                'new_lplpo_reports.tahun',
-                '<',
-                $periode->year
-            )
-
-            ->orWhere(function ($q) use ($periode) {
-
-                $q->where(
-                    'new_lplpo_reports.tahun',
-                    $periode->year
-                )
-
-                ->where(
-                    'new_lplpo_reports.bulan',
-                    '<=',
-                    $periode->month
-                );
-
-            });
-
-        })
-
-        ->orderByDesc('new_lplpo_reports.tahun')
-        ->orderByDesc('new_lplpo_reports.bulan')
-        ->orderByDesc('new_lplpo_reports.id')
-
-        ->first();
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MASTER STOK MINIMAL
-    |--------------------------------------------------------------------------
-    */
-
-    $stokMinimal = StokMinimalObat::query()
-
-        ->where(
-            'kode_obat',
-            $kodeObat
-        )
-
-        ->where(
-            'kodeFaskes',
-            $report->kode_faskes
-        )
-
-        ->where(
-            'tahun',
-            $report->tahun
-        )
-
-        ->first();
-
-
-    return [
-
-        /*
-        |--------------------------------------------------------------------------
-        | BULAN SEBELUMNYA
-        |--------------------------------------------------------------------------
-        */
-
-        'stok_awal_program_pkd' =>
-            $item->stok_akhir_program_pkd ?? 0,
-
-        'stok_awal_jkn' =>
-            $item->stok_akhir_jkn ?? 0,
-
-        'penerimaan_program_pkd' =>
-            $item->pemberian_program_pkd ?? 0,
-
-        'penerimaan_jkn' =>
-            $item->pemberian_jkn ?? 0,
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | STOK MINIMAL
-        |--------------------------------------------------------------------------
-        */
-
-        'stok_minimum' =>
-            $stokMinimal->stok_minimal ?? 0,
-
-        'stok_optimum' =>
-            $stokMinimal->stok_optimum ?? 0,
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | OBAT ESENSIAL
-        |--------------------------------------------------------------------------
-        */
-
-        'obat_esensial' =>
-            $stokMinimal->obat_esensial ?? 'noe',
-
-        'obat_formularium_puskesmas' =>
-            $stokMinimal->obat_formularium_puskesmas ?? 'false',
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | NAPZA
-        |--------------------------------------------------------------------------
-        */
-
-        'obat_napza' =>
-            optional(
-                MasterDataObat::where(
-                    'kode_obat',
-                    $kodeObat
-                )->first()
-            )->obat_napza ?? 'tidak',
-
-    ];
-}
+        return array_merge($values, [
+            'stok_minimum' => $stokMinimal->stok_minimal ?? 0,
+            'stok_optimum' => $stokMinimal->stok_optimum ?? 0,
+            'obat_esensial' => $stokMinimal->obat_esensial ?? 'noe',
+            'obat_formularium_puskesmas' => $stokMinimal->obat_formularium_puskesmas ?? 'false',
+            'obat_napza' => $obat->obat_napza ?? 'tidak',
+        ]);
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -504,323 +348,107 @@ public function find($id)
 
 
 
+    /** Satu baris per program dan obat, mengikuti urutan Rekap FINAL. */
+    private function previousMonthBaseline(Report $report, ?string $kodeObat = null, ?int $programId = null)
+    {
+        $periode = Carbon::create($report->tahun, $report->bulan, 1)->subMonth();
+
+        $ranked = DB::table('new_lplpo_itemlist as i')
+            ->join('new_lplpo_reports as r', 'r.id', '=', 'i.report_id')
+            ->where('r.kode_faskes', $report->kode_faskes)
+            ->where('r.tahun', $periode->year)
+            ->where('r.bulan', $periode->month)
+            ->where('r.report_status', 'FINAL')
+            ->when($kodeObat !== null, fn ($q) => $q->where('i.kode_obat', $kodeObat))
+            ->when($programId !== null, fn ($q) => $q->where('i.program_id', $programId))
+            ->select('i.*')
+            ->selectRaw('ROW_NUMBER() OVER (
+                PARTITION BY r.kode_faskes, r.tahun, r.bulan, i.program_id, i.kode_obat
+                ORDER BY (r.created_at IS NULL), r.created_at ASC, r.id ASC, i.id ASC
+            ) AS row_num')
+            ->selectRaw('SUM(COALESCE(i.pemberian_program_pkd, 0)) OVER (
+                PARTITION BY r.kode_faskes, r.tahun, r.bulan, i.program_id, i.kode_obat
+            ) AS total_pemberian_pkd')
+            ->selectRaw('SUM(COALESCE(i.pemberian_jkn, 0)) OVER (
+                PARTITION BY r.kode_faskes, r.tahun, r.bulan, i.program_id, i.kode_obat
+            ) AS total_pemberian_jkn');
+
+        return DB::query()->fromSub($ranked, 'baseline')
+            ->where('row_num', 1)
+            ->orderBy('program_id')->orderBy('kode_obat')->get();
+    }
+
+    /** Rumus baseline bersama untuk input manual dan copy massal. */
+    private function baselineValues(?object $source): array
+    {
+        $awalPkd = (int) ($source->stok_akhir_program_pkd ?? 0);
+        $awalJkn = (int) ($source->stok_akhir_jkn ?? 0);
+        $terimaPkd = (int) ($source->total_pemberian_pkd ?? 0);
+        $terimaJkn = (int) ($source->total_pemberian_jkn ?? 0);
+        $pakaiPkd = (int) ($source->pemakaian_program_pkd ?? 0);
+        $pakaiJkn = (int) ($source->pemakaian_jkn ?? 0);
+        $expiredPkd = (int) ($source->item_expired_pkd ?? 0);
+        $expiredJkn = (int) ($source->item_expired_jkn ?? 0);
+        $sediaPkd = $awalPkd + $terimaPkd;
+        $sediaJkn = $awalJkn + $terimaJkn;
+
+        return [
+            'stok_awal_progam_pkd' => $awalPkd,
+            'stok_awal_jkn' => $awalJkn,
+            'penerimaan_program_pkd' => $terimaPkd,
+            'penerimaan_jkn' => $terimaJkn,
+            'persediaan_program_pkd' => $sediaPkd,
+            'persediaan_jkn' => $sediaJkn,
+            'pemakaian_program_pkd' => $pakaiPkd,
+            'pemakaian_jkn' => $pakaiJkn,
+            'item_expired_pkd' => $expiredPkd,
+            'item_expired_jkn' => $expiredJkn,
+            'stok_akhir_program_pkd' => $sediaPkd - $pakaiPkd - $expiredPkd,
+            'stok_akhir_jkn' => $sediaJkn - $pakaiJkn - $expiredJkn,
+            'permintaan' => 0,
+            'pemberian_program_pkd' => 0,
+            'pemberian_jkn' => 0,
+        ];
+    }
+
     public function copyPreviousMonthItems($reportId)
-{
-    return DB::transaction(function () use ($reportId) {
-
-        $report = Report::findOrFail($reportId);
-
-        /*
-        |--------------------------------------------------------------------------
-        | PERIODE SEBELUMNYA
-        |--------------------------------------------------------------------------
-        */
-
-        $periode = Carbon::create(
-            $report->tahun,
-            $report->bulan,
-            1
-        )->subMonth();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | CARI REPORT FINAL BULAN SEBELUMNYA
-        |--------------------------------------------------------------------------
-        */
-
-        $previousReports = Report::query()
-
-            ->where(
-                'kode_faskes',
-                $report->kode_faskes
-            )
-
-            ->where(
-                'bulan',
-                $periode->month
-            )
-
-            ->where(
-                'tahun',
-                $periode->year
-            )
-
-            ->where(
-                'report_status',
-                'FINAL'
-            )
-
-            ->pluck('id');
-
-
-        if ($previousReports->isEmpty()) {
-            return collect();
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | JANGAN COPY ULANG JIKA SUDAH ADA ITEM
-        |--------------------------------------------------------------------------
-        */
-
-        $existingItems = Item::query()
-
-            ->where(
-                'report_id',
-                $report->id
-            )
-
-            ->get([
-                'program_id',
-                'kode_obat'
-            ])
-
-            ->map(function ($item) {
-
-                return $item->program_id . '|' . $item->kode_obat;
-
-            })
-
-            ->flip();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | AMBIL ITEM BULAN SEBELUMNYA
-        |--------------------------------------------------------------------------
-        */
-
-        $previousItems = Item::query()
-
-            ->whereIn(
-                'report_id',
-                $previousReports
-            )
-
-            ->with([
-                'program',
-                'obat'
-            ])
-
-            ->get();
-
-
-        $created = collect();
-
-
-        foreach ($previousItems as $oldItem) {
-
-            $key =
-                $oldItem->program_id .
-                '|' .
-                $oldItem->kode_obat;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | SKIP JIKA SUDAH ADA
-            |--------------------------------------------------------------------------
-            */
-
-            if ($existingItems->has($key)) {
-                continue;
+    {
+        return DB::transaction(function () use ($reportId) {
+            // Serialisasi copy untuk header yang sama.
+            $report = Report::query()->lockForUpdate()->findOrFail($reportId);
+            if (!$report->isReguler() || !in_array($report->report_status, ['DRAFT', 'REJECTED'], true)) {
+                return collect();
             }
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | MASTER STOK MINIMAL
-            |--------------------------------------------------------------------------
-            */
-
-            $stokMinimal = StokMinimalObat::query()
-
-                ->where(
-                    'kode_obat',
-                    $oldItem->kode_obat
-                )
-
-                ->where(
-                    'kodeFaskes',
-                    $report->kode_faskes
-                )
-
-                ->where(
-                    'tahun',
-                    $report->tahun
-                )
-
-                ->first();
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | STOK AWAL
-            |--------------------------------------------------------------------------
-            */
-
-            $stokAwalPkd =
-                (int) $oldItem->stok_akhir_program_pkd;
-
-            $stokAwalJkn =
-                (int) $oldItem->stok_akhir_jkn;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | PENERIMAAN
-            |--------------------------------------------------------------------------
-            */
-
-            $penerimaanPkd =
-                (int) $oldItem->pemberian_program_pkd;
-
-            $penerimaanJkn =
-                (int) $oldItem->pemberian_jkn;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | PERSEDIAAN
-            |--------------------------------------------------------------------------
-            */
-
-            $persediaanPkd =
-                $stokAwalPkd +
-                $penerimaanPkd;
-
-            $persediaanJkn =
-                $stokAwalJkn +
-                $penerimaanJkn;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | ITEM BARU
-            |--------------------------------------------------------------------------
-            */
-
-            $newItem = Item::create([
-
-                'report_id' =>
-                    $report->id,
-
-                'program_id' =>
-                    $oldItem->program_id,
-
-                'program_name' =>
-                    $oldItem->program_name,
-
-                'kode_obat' =>
-                    $oldItem->kode_obat,
-
-                'nama_obat' =>
-                    $oldItem->nama_obat,
-
-                'satuan' =>
-                    $oldItem->satuan,
-
-
-                'stok_awal_progam_pkd' =>
-                    $stokAwalPkd,
-
-                'stok_awal_jkn' =>
-                    $stokAwalJkn,
-
-
-                'penerimaan_program_pkd' =>
-                    $penerimaanPkd,
-
-                'penerimaan_jkn' =>
-                    $penerimaanJkn,
-
-
-                'persediaan_program_pkd' =>
-                    $persediaanPkd,
-
-                'persediaan_jkn' =>
-                    $persediaanJkn,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | PEMAKAIAN BARU
-                |--------------------------------------------------------------------------
-                */
-
-                'pemakaian_program_pkd' => 0,
-
-                'pemakaian_jkn' => 0,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | EXPIRED
-                |--------------------------------------------------------------------------
-                */
-
-                'item_expired_pkd' => 0,
-
-                'item_expired_jkn' => 0,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | STOK AKHIR
-                |--------------------------------------------------------------------------
-                */
-
-                'stok_akhir_program_pkd' =>
-                    $persediaanPkd,
-
-                'stok_akhir_jkn' =>
-                    $persediaanJkn,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | STOK MINIMUM / OPTIMUM
-                |--------------------------------------------------------------------------
-                */
-
-                'stok_minimum' =>
-                    $stokMinimal->stok_minimal ?? 0,
-
-                'stok_optimum' =>
-                    $stokMinimal->stok_optimum ?? 0,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | PERMINTAAN
-                |--------------------------------------------------------------------------
-                */
-
-                'permintaan' => 0,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | PEMBERIAN BULAN SEKARANG
-                |--------------------------------------------------------------------------
-                */
-
-                'pemberian_program_pkd' => 0,
-
-                'pemberian_jkn' => 0,
-
-            ]);
-
-
-            $created->push($newItem);
-
-        }
-
-
-        return $created;
-
-    });
-}
+            $created = collect();
+            foreach ($this->previousMonthBaseline($report) as $source) {
+                $exists = Item::query()->where('report_id', $report->id)
+                    ->where('program_id', $source->program_id)
+                    ->where('kode_obat', $source->kode_obat)->exists();
+                if ($exists) {
+                    continue;
+                }
+
+                $stokMinimal = StokMinimalObat::query()
+                    ->where('kode_obat', $source->kode_obat)
+                    ->where('kodeFaskes', $report->kode_faskes)
+                    ->where('tahun', $report->tahun)->first();
+
+                $created->push(Item::create(array_merge(
+                    $this->baselineValues($source),
+                    [
+                        'report_id' => $report->id,
+                        'program_id' => $source->program_id,
+                        'program_name' => $source->program_name,
+                        'kode_obat' => $source->kode_obat,
+                        'nama_obat' => $source->nama_obat,
+                        'satuan' => $source->satuan,
+                        'stok_minimum' => $stokMinimal->stok_minimal ?? 0,
+                        'stok_optimum' => $stokMinimal->stok_optimum ?? 0,
+                    ]
+                )));
+            }
+            return $created;
+        });
+    }
 }
