@@ -159,39 +159,45 @@ class ReportService
     |--------------------------------------------------------------------------
     */
 
-    public function create(array $data)
-    {
-        return DB::transaction(function () use ($data) {
+    /*
+|--------------------------------------------------------------------------
+| CREATE REPORT
+|--------------------------------------------------------------------------
+*/
 
-            return Report::create([
+public function create(array $data)
+{
+    return DB::transaction(function () use ($data) {
 
-                'kode_faskes' =>
-                    $data['kode_faskes'],
+        return Report::create([
 
-                'nama_faskes' =>
-                    $data['nama_faskes'],
+            'kode_faskes' =>
+                $data['kode_faskes'],
 
-                'bulan' =>
-                    $data['bulan'],
+            'nama_faskes' =>
+                $data['nama_faskes'],
 
-                'tahun' =>
-                    $data['tahun'],
+            'bulan' =>
+                $data['bulan'],
 
-                'nomor_lplpo' =>
-                    $data['nomor_lplpo'],
+            'tahun' =>
+                $data['tahun'],
 
-                /*
-                |--------------------------------------------------------------------------
-                | HARUS UPPERCASE SESUAI ENUM DATABASE
-                |--------------------------------------------------------------------------
-                */
+            'nomor_lplpo' =>
+                $data['nomor_lplpo'],
 
-                'report_status' => 'DRAFT',
+            'jenis_lplpo' =>
+                $data['jenis_lplpo']
+                ?? Report::JENIS_REGULER,
 
-            ]);
+            'report_status' => 'DRAFT',
 
-        });
-    }
+            'lplpo_status' => 'draft',
+
+        ]);
+
+    });
+}
 
 
     /*

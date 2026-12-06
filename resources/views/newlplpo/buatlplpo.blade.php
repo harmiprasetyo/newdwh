@@ -1,4 +1,17 @@
 @extends('newlplpo.layouts.master')
+
+@php
+    $jenisLplpo = $report->jenis_lplpo
+        ?? $jenisLplpo
+        ?? 'reguler';
+
+    $isSusulan = $jenisLplpo === 'susulan';
+
+    $labelLplpo = $isSusulan
+        ? 'LPLPO Susulan'
+        : 'LPLPO';
+@endphp
+
 @push('styles')
 <style>
 
@@ -33,7 +46,12 @@
     </style>
 @endpush
 
-@section('title', isset($report) ? 'Edit LPLPO' : 'Membuat LPLPO')
+@section(
+    'title',
+    isset($report)
+        ? 'Edit ' . $labelLplpo
+        : 'Membuat ' . $labelLplpo
+)
 
 @section('content')
 
@@ -45,7 +63,12 @@
     method="POST"
     action="{{ isset($report)
         ? route('newlplpo.update', $report->id)
-        : route('newlplpo.store') }}"
+        : (
+            $isSusulan
+                ? route('newlplpo.susulan.store')
+                : route('newlplpo.store')
+        )
+    }}"
     id="frmLplpo"
 >
 
@@ -75,9 +98,17 @@
 
         <div class="card-header bg-success text-white">
 
-            <h4 class="text-center mb-0">
-                LAPORAN PEMAKAIAN DAN LEMBAR PERMINTAAN OBAT (LPLPO)
-            </h4>
+          <h4 class="text-center mb-0">
+
+    LAPORAN PEMAKAIAN DAN LEMBAR PERMINTAAN OBAT
+
+    @if($isSusulan)
+        (LPLPO SUSULAN)
+    @else
+        (LPLPO)
+    @endif
+
+</h4>
 
         </div>
 
@@ -87,6 +118,36 @@
         ====================================================== --}}
 
         <div class="card-body">
+            @if($isSusulan)
+
+    <div class="alert alert-info mb-4">
+
+        <div class="d-flex align-items-start">
+
+            <i class="bi bi-info-circle-fill fs-4 me-3"></i>
+
+            <div>
+
+                <strong>LPLPO Susulan</strong>
+
+                <div class="small mt-1">
+
+                    Laporan susulan dibuat tanpa menyalin
+                    item obat bulan sebelumnya dan tidak
+                    memerlukan pengisian data kunjungan.
+
+                    Silakan tambahkan item obat sesuai
+                    kebutuhan Puskesmas.
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+@endif
 
             <div class="row">
 
@@ -187,13 +248,18 @@
                 | CREATE
                 ============================================== --}}
 
-              <button
+             <button
     type="submit"
     class="btn btn-success"
     id="btnHeader"
 >
     <i class="bi bi-plus-circle me-1"></i>
-    Buat Laporan
+
+    {{ $isSusulan
+        ? 'Buat LPLPO Susulan'
+        : 'Buat Laporan'
+    }}
+
 </button>
 
             @endif
@@ -425,6 +491,7 @@
                         {{-- =====================================
                         | KUNJUNGAN
                         ====================================== --}}
+                        @if(!$isSusulan)
 
                         @if($report->kunjungan)
 
@@ -458,6 +525,8 @@
 
                             </a>
 
+                        @endif
+                        
                         @endif
 
                     @endif
