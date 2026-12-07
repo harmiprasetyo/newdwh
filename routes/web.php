@@ -50,6 +50,7 @@ use App\Http\Controllers\NewLplpo\LplpoReportController as ReportController;
 use App\Http\Controllers\NewLplpo\KategoriObatController;
 use App\Http\Controllers\NewLplpo\ApprovalController;
 use App\Http\Controllers\NewLplpo\InfoKapusController;
+use App\Http\Controllers\Dashboard\KohortIbuController;
 
 
 
@@ -1242,6 +1243,9 @@ Route::prefix('dashboard')->group(function () {
 
     Route::get('/realtime', [DashboardPageController::class, 'realtime'])
         ->name('dashboard.realtime');
+         Route::get('/kohort-ibu', [KohortIbuController::class, 'index'])
+        ->name('kohort-ibu');
+
 
 });
 Route::get('/dashboard-lplpo', fn() => view('dashboard.lplpo'));
