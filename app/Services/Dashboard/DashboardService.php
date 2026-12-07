@@ -3,7 +3,7 @@
 namespace App\Services\Dashboard;
 
 #use App\Models\Dashboard\Encounter;
-use App\Models\fhir\FhirEncounter;
+use App\Models\Fhir\FhirEncounter;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
