@@ -1,0 +1,27 @@
+/* Register Kohort Ibu: header bertingkat dan kolom identitas. */
+.content { min-width: 0; }
+.sidebar { flex-shrink: 0; }
+.kohort-scroll { overflow: auto; max-height: 70vh; max-width: 100%; border: 1px solid #cbd5e1; }
+.kohort-table { width: max-content; border-collapse: separate; border-spacing: 0; margin: 0; font-size: 12px; }
+.kohort-table th, .kohort-table td { padding: 9px 10px; border: 0; border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; }
+.kohort-table th { position: sticky; top: 0; z-index: 4; background: #24465d; color: #fff; text-align: center; vertical-align: middle; white-space: normal; min-width: 100px; }
+.kohort-table .kohort-group { background: #24465d; max-width: 380px; }
+.kohort-table .kohort-header-sub th { top: var(--header-height, 60px); background: #dce9f1; color: #18394e; }
+.kohort-table td { white-space: pre-line; min-width: 100px; max-width: 280px; overflow-wrap: anywhere; vertical-align: top; background: #fff; color: #243444; }
+.kohort-table tbody tr:nth-child(even) td { background: #f3f7fa; }
+.kohort-table tbody tr:hover td { background: #e8f3f9; }
+.kohort-table [data-column="no"] { min-width: 48px; width: 48px; text-align: center; }
+.kohort-table [data-column="nama"] { min-width: 150px; width: 150px; }
+.kohort-table [data-column="nik"] { min-width: 145px; width: 145px; }
+.kohort-table [data-column="alamat"] { min-width: 180px; width: 180px; }
+.kohort-table [data-column^="m"] { min-width: 145px; }
+.kohort-table.kohort-ready .kohort-frozen { position: sticky; left: var(--freeze-left, 0px); }
+.kohort-table.kohort-ready td.kohort-frozen { z-index: 2; }
+.kohort-table.kohort-ready th.kohort-frozen { z-index: 6; }
+.kohort-table.kohort-ready [data-column="alamat"] { box-shadow: 3px 0 4px #0002; }
+@media (max-width: 900px) {
+    .kohort-table.kohort-ready [data-column="nik"],
+    .kohort-table.kohort-ready [data-column="alamat"] { left: auto; }
+    .kohort-table.kohort-ready td[data-column="nik"],
+    .kohort-table.kohort-ready td[data-column="alamat"] { position: static; }
+}
