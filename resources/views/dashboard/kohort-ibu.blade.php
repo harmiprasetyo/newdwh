@@ -1,18 +1,13 @@
 @extends('layouts.dashboard.maindash')
 @section('title','Kohort Ibu')
 @push('styles')
-<link rel="stylesheet"
-      href="{{ asset('css/dashboard/kohort-ibu.css') }}?v=0.2.2">
+<link rel="stylesheet" href="{{ asset('css/dashboard/kohort-ibu.css') }}">
 @endpush
 @section('content')
 <h3>Register Kohort Ibu</h3>
 <p class="text-muted">Prototipe validasi FHIR • satu baris per episode kandidat, dalam tahun terpilih.</p>
-<form method="GET" class="row g-2 mb-3" action="{{ route('kohort-ibu') }}">
-<div class="col-auto"><label for="tahun">Tahun</label><input id="tahun" name="tahun" type="number" class="form-control" value="{{ $year }}" min="2020" max="2100"></div>
-<div class="col-auto"><label for="q">Nama ibu</label><input id="q" name="q" class="form-control" value="{{ request('q') }}"></div>
-<div class="col-auto align-self-end"><button class="btn btn-primary">Tampilkan</button></div>
-</form>
-<!-- <div class="alert alert-warning">Data belum tervalidasi untuk pelaporan resmi. — berarti belum tersedia atau belum dipetakan, bukan hasil negatif. Episode tanpa identifier dipisah per kunjungan.</div> -->
+@include('dashboard.kohort-ibu.filters')
+
 <p>{{ $patients->total() }} kandidat pasien • {{ count($rows) }} baris pada halaman ini</p>
 @php
     // Satu definisi kolom untuk header dan body agar selalu sejajar.
@@ -127,9 +122,7 @@
 </div>
 <div class="mt-3">{{ $patients->links('pagination::bootstrap-5') }}</div>
 @endsection
-
-
 @push('scripts')
-<script src="{{ asset('js/dashboard/kohort-ibu.js') }}?v=0.2.2"
-        defer></script>
+<script src="{{ asset('js/dashboard/kohort-ibu-region.js') }}?v=0.2.3" defer></script>
+<script src="{{ asset('js/dashboard/kohort-ibu.js') . '?v=0.2.3' }}" defer></script>
 @endpush
