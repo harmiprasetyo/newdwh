@@ -1,0 +1,4 @@
+@if(auth()->check() && (int) (auth()->user()->groupid ?? 0) === 1)
+    <a href="{{ route('dashboard.kohort-bayi') }}"
+       class="{{ request()->routeIs('dashboard.kohort-bayi') ? 'active' : '' }}">👶 Kohort Bayi</a>
+@endif

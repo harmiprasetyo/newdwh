@@ -1,0 +1,24 @@
+/* Scoped: tidak mengubah Kohort Ibu atau tabel Dashboard lainnya. */
+.content:has(#kohort-bayi) { min-width: 0; }
+#kohort-bayi { min-width: 0; }
+#kohort-bayi .kb-scroll { max-height: 70vh; overflow: auto; border: 1px solid #b9cbd8; }
+#kohort-bayi .kb-table { border-collapse: separate; border-spacing: 0; width: max-content; font-size: 13px; }
+#kohort-bayi th, #kohort-bayi td { border-right: 1px solid #b9cbd8; border-bottom: 1px solid #b9cbd8; padding: 8px; min-width: 110px; max-width: 220px; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+#kohort-bayi th { text-align: center; vertical-align: middle; }
+#kohort-bayi .kb-header-main th { background: #24465d; color: white; }
+#kohort-bayi .kb-header-sub th { background: #dce9f1; color: #18394e; }
+#kohort-bayi .kb-header-detail th { background: #edf4f8; color: #18394e; }
+#kohort-bayi tbody td { background: white; }
+#kohort-bayi tbody tr:nth-child(even) td { background: #f3f7fa; }
+#kohort-bayi tbody tr:hover td { background: #e5f0fa; }
+#kohort-bayi [data-column="no"] { min-width: 45px; max-width: 45px; }
+#kohort-bayi [data-column="nik"] { min-width: 145px; }
+#kohort-bayi [data-column="name"] { min-width: 170px; }
+#kohort-bayi [data-column^="m0_"], #kohort-bayi [data-column^="m1_"], #kohort-bayi [data-column^="kn"] { min-width: 165px; }
+#kohort-bayi .kb-ready thead th { position: sticky; z-index: 4; }
+#kohort-bayi .kb-ready .kb-header-main th { top: 0; }
+#kohort-bayi .kb-ready .kb-header-sub th { top: var(--kb-top2); }
+#kohort-bayi .kb-ready .kb-header-detail th { top: var(--kb-top3); }
+#kohort-bayi .kb-ready .kb-frozen { position: sticky; left: var(--kb-left); z-index: 2; }
+#kohort-bayi .kb-ready thead .kb-frozen { z-index: 6; }
+@media(max-width: 700px) { #kohort-bayi .kb-ready .kb-frozen:not([data-column="no"]) { left: auto; } }
