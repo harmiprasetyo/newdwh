@@ -1,6 +1,20 @@
 (() => {
     'use strict';
     function init() {
+        const form = document.getElementById('kb-filters');
+        if (form) {
+            const selects = Array.from(form.querySelectorAll('[data-region]'));
+            selects.forEach((select, index) => {
+                select.addEventListener('change', () => {
+                    // Hapus pilihan anak sebelum memuat wilayah baru.
+                    selects.slice(index + 1).forEach(child => {
+                        child.value = '';
+                        child.disabled = true;
+                    });
+                    form.requestSubmit();
+                });
+            });
+        }
         const table = document.getElementById('kohortBayiTable');
         if (!table) return;
         const headers = ['main', 'sub', 'detail'].map(key => table.querySelector('.kb-header-' + key));

@@ -8,12 +8,17 @@ class KohortBayiService
 {
     public function __construct(private NeonatalService $neonatal, private ImmunizationService $immunization) {}
 
-    public function patients(int $year, string $search)
+    public function patients(int $year, string $search, array $region = [])
     {
         return DB::table('fhir_patient')->where('birth_date','>=', "$year-01-01")
             ->where('birth_date','<', ($year+1).'-01-01')
             ->where('birth_date','<=', now()->toDateString())
             ->when($search !== '', fn ($q) => $q->where('name','like','%'.$search.'%'))
+            ->when($region, function ($query) use ($region) {
+                foreach ($region as $column => $code) {
+                    $query->where($column, $code);
+                }
+            })
             ->orderBy('name')->orderBy('id')->paginate(25)->withQueryString();
     }
 
