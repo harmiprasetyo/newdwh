@@ -51,6 +51,7 @@ use App\Http\Controllers\NewLplpo\KategoriObatController;
 use App\Http\Controllers\NewLplpo\ApprovalController;
 use App\Http\Controllers\NewLplpo\InfoKapusController;
 use App\Http\Controllers\Dashboard\KohortIbuController;
+use App\Http\Controllers\Dashboard\KohortBayiController;
 
 
 
@@ -1245,6 +1246,9 @@ Route::prefix('dashboard')->group(function () {
         ->name('dashboard.realtime');
          Route::get('/kohort-ibu', [KohortIbuController::class, 'index'])
         ->name('kohort-ibu');
+
+          Route::get('/kohort-bayi', [KohortBayiController::class, 'index'])
+        ->name('kohort-bayi');
 
 
 });

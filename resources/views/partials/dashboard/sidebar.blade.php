@@ -15,6 +15,13 @@
 
     </a>
 
+     <a href="{{ route('kohort-bayi') }}"
+       class="{{ request()->routeIs('kohort-bayi') ? 'active' : '' }}">
+
+        📋 Kohort Bayi
+
+    </a>
+
 @endif
 
     <a href="/logout">🚪 Logout</a>
