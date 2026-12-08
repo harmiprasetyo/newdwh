@@ -9,7 +9,7 @@
     $frozen = ['no','nik','name'];
 @endphp
 <div class="kb-scroll" tabindex="0" aria-label="Register Kohort Bayi, geser tabel">
-<table id="kohortBayiTable" class="kb-table">
+<table id="kohortBayiTable" class="table table-bordered table-sm kb-table">
     @include('dashboard.kohort-bayi.header')
     <tbody>
     @forelse($rows as $row)
@@ -19,7 +19,7 @@
         @endforeach
         </tr>
     @empty
-        <tr><td colspan="{{ count($columns) }}">Tidak ada kandidat bayi.</td></tr>
+        <tr><td colspan="{{ count($columns) }}" class="text-center py-4">Tidak ada kandidat bayi.</td></tr>
     @endforelse
     </tbody>
 </table>
