@@ -1,0 +1,16 @@
+Optional: tambahkan link berikut pada container tombol halaman review kualitas:
+resources/views/newlplpo/bekasi/quality/index.blade.php
+Tidak perlu mengganti isi file existing.
+
+@if((int) auth()->user()?->groupid === 1 && app('router')->has('newlplpo.bekasi.quality.alias-duplicates.index'))
+    <a href="{{ route('newlplpo.bekasi.quality.alias-duplicates.index', $run ? ['run' => $run->id] : []) }}" class="btn btn-outline-primary">
+        Analisis Alias Duplicate
+    </a>
+@endif
+
+Atau tambahkan menu di sidebar Bekasi:
+@if((int) auth()->user()?->groupid === 1 && app('router')->has('newlplpo.bekasi.quality.alias-duplicates.index'))
+    <a class="nav-link {{ request()->routeIs('newlplpo.bekasi.quality.alias-duplicates.*') ? 'active' : '' }}" href="{{ route('newlplpo.bekasi.quality.alias-duplicates.index') }}">
+        Analisis Alias Duplicate
+    </a>
+@endif

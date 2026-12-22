@@ -1,0 +1,134 @@
+/* Khusus sidebar LPLPO Bekasi; tidak mengubah sidebar modul lain. */
+.bks-nav {
+    box-sizing: border-box;
+    width: 100%;
+    padding: .25rem .5rem;
+    color: #e8eef4;
+    font-size: .9rem;
+}
+
+.bks-nav .bks-group {
+    margin: .25rem 0;
+}
+
+.bks-nav .bks-link,
+.bks-nav .bks-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border-radius: 5px;
+    padding: .66rem .6rem;
+    color: #e8eef4;
+    background: transparent;
+    text-decoration: none;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.bks-nav .bks-main-link {
+    margin-bottom: .35rem;
+    font-weight: 500;
+}
+
+.bks-nav .bks-group-toggle {
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+    user-select: none;
+}
+
+.bks-nav .bks-group-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.bks-nav .bks-group-toggle::marker {
+    content: "";
+}
+
+.bks-nav .bks-icon {
+    width: 1.3rem;
+    flex: 0 0 1.3rem;
+    text-align: center;
+}
+
+.bks-nav .bks-group-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bks-nav .bks-chevron {
+    width: .43rem;
+    height: .43rem;
+    flex: 0 0 .43rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    margin-right: .18rem;
+    transition: transform .15s ease-in-out;
+}
+
+.bks-nav .bks-group[open] > .bks-group-toggle .bks-chevron {
+    transform: rotate(45deg);
+}
+
+.bks-nav .bks-group-active > .bks-group-toggle {
+    background: rgba(255, 255, 255, .07);
+    color: #fff;
+}
+
+.bks-nav .bks-children {
+    margin: .15rem .1rem .4rem 1.15rem;
+    padding-left: .35rem;
+    border-left: 1px solid rgba(255, 255, 255, .18);
+}
+
+.bks-nav .bks-group:not([open]) > .bks-children {
+    display: none;
+}
+
+.bks-nav .bks-child-link {
+    font-size: .85rem;
+    font-weight: 400;
+    padding: .53rem .5rem;
+    color: #d7e2ec;
+}
+
+.bks-nav .bks-child-marker {
+    flex: 0 0 .3rem;
+    width: .3rem;
+    height: .3rem;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .65;
+}
+
+.bks-nav .bks-link:hover,
+.bks-nav .bks-group-toggle:hover {
+    background: rgba(255, 255, 255, .10);
+    color: #fff;
+}
+
+.bks-nav .bks-link.active {
+    background: #245e80;
+    color: #fff;
+    font-weight: 600;
+}
+
+.bks-nav .bks-link:focus-visible,
+.bks-nav .bks-group-toggle:focus-visible {
+    outline: 2px solid #a3d6f8;
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bks-nav .bks-chevron {
+        transition: none;
+    }
+}
+
+@media print {
+    .bks-nav { display: none !important; }
+}

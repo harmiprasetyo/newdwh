@@ -1,0 +1,58 @@
+
+
+    #tblLplpo {
+        font-size: 0.82rem;
+        white-space: nowrap;
+    }
+
+
+    #tblLplpo thead th {
+        font-weight: 600;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+
+    #tblLplpo tbody td {
+        vertical-align: middle;
+    }
+
+
+    #tableWrapper {
+        max-height: calc(100vh - 430px);
+        min-height: 300px;
+        overflow: auto;
+    }
+
+
+    #tblLplpo thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background-color: #f8f9fa;
+    }
+
+
+    .number-cell {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+
+    .empty-row {
+        height: 220px;
+    }
+
+
+    #btnPrevious,
+    #btnNext {
+        min-width: 105px;
+    }
+
+
+    #loadingIndicator {
+        white-space: nowrap;
+    }
+
+
+#limit { width: 90px; }

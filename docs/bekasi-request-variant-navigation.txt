@@ -1,0 +1,19 @@
+Optional link from the current quality page, next to Monitoring & Mapping Faskes.
+Place it in the appropriate button container in
+resources/views/newlplpo/bekasi/quality/index.blade.php; don't overwrite the existing file.
+
+@if((int) auth()->user()?->groupid === 1 && app('router')->has('newlplpo.bekasi.quality.request-variants'))
+    <a href="{{ route('newlplpo.bekasi.quality.request-variants', ['run' => $run->id ?? null]) }}"
+       class="btn btn-outline-primary">
+        Review Variasi Permintaan
+    </a>
+@endif
+
+Optional sidebar link (outside the quality page, no $run variable needed):
+
+@if((int) auth()->user()?->groupid === 1 && app('router')->has('newlplpo.bekasi.quality.request-variants'))
+    <a href="{{ route('newlplpo.bekasi.quality.request-variants') }}"
+       class="nav-link {{ request()->routeIs('newlplpo.bekasi.quality.request-variants') ? 'active' : '' }}">
+        Review Variasi Permintaan
+    </a>
+@endif

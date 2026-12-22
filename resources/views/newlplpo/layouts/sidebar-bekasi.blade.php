@@ -9,39 +9,7 @@
 
 <hr>
 
-
-{{-- ==========================================================
-     DATA LPLPO BEKASI
-========================================================== --}}
-
-<a href="#">
-    📁 Data LPLPO BEKASI
-</a>
-
-<div class="submenu">
-
-    {{-- ======================================================
-         DATA DARI SIPO
-    ======================================================= --}}
-
-    <a href="{{ route('newlplpo.bekasi.index') }}">
-        ➜ Data dari Sipo
-    </a>
-
-
-    {{-- ======================================================
-         REKAP BULANAN LPLPO
-
-         Route belum ditetapkan, sehingga sementara
-         dibuat disabled.
-    ======================================================= --}}
-
-    <a href="{{ route('newlplpo.bekasi.rekap.index') }}">
-        ➜ Rekap Bulanan LPLPO
-    </a>
-
-</div>
-
+@include('newlplpo.bekasi.dashboard.sidebar-menu')
 
 <hr>
 

@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Console\Scheduling\Schedule;
 
 
 /*
@@ -20,4 +21,31 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 
+/*
+|--------------------------------------------------------------------------
+| Bekasi LPLPO Synchronization
+|--------------------------------------------------------------------------
+|
+| Development : Every minute
+| Production  : Every day at 01:00 WIB
+|
+*/
 
+if (config('bekasi_lplpo.enabled')) {
+
+    $bekasiLplpoSchedule = app(Schedule::class)->command(
+        'bekasi:lplpo-import'
+    )->withoutOverlapping(1440);
+
+    if (config('bekasi_lplpo.mode') === 'production') {
+
+        $bekasiLplpoSchedule
+            ->dailyAt('01:00')
+            ->timezone('Asia/Jakarta');
+
+    } else {
+
+        $bekasiLplpoSchedule->everyMinute();
+
+    }
+}

@@ -4,7 +4,7 @@
 
 @section('content')
 
-<div class="container-fluid py-3">
+<div class="container-fluid py-3" id="bekasi-local" data-url="{{ route('newlplpo.bekasi.data') }}">
 
     {{-- =========================================================
         PAGE HEADER
@@ -17,7 +17,7 @@
             </h4>
 
             <div class="text-muted small">
-                Monitoring data LPLPO berdasarkan periode tanggal
+                Database lokal · Histori payload import (bukan rekap stok)
             </div>
         </div>
 
@@ -93,6 +93,10 @@
                     </div>
 
 
+                    <div class="col-12 col-md-6 col-lg-3"><label for="faskes_id" class="form-label fw-semibold">Puskesmas / Sarana</label><select id="faskes_id" name="faskes_id" class="form-select"><option value="">Semua</option>@foreach($faskesOptions as $f)<option value="{{ $f->id }}">{{ $f->nama_pkm }} — {{ $f->kode_sarana }}</option>@endforeach</select></div>
+                    <div class="col-12 col-md-6 col-lg-3"><label for="mapping" class="form-label fw-semibold">Status mapping</label><select id="mapping" name="mapping" class="form-select"><option value="">Semua</option><option value="mapped">Mapped</option><option value="unmapped">Unmapped</option><option value="invalid">Invalid</option></select></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label for="q" class="form-label fw-semibold">Nama obat / KFA</label><input id="q" name="q" class="form-control" maxlength="150" placeholder="Cari obat atau kode KFA"></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label for="source" class="form-label fw-semibold">Sumber dengan kuantitas nonzero</label><select id="source" name="source" class="form-select"><option value="">Semua</option><option value="RUTIN">Rutin</option><option value="PROGRAM">Program</option><option value="JKN">JKN</option></select></div>
                     {{-- BUTTON --}}
                     <div class="col-12 col-md-4 col-lg-4">
 
@@ -165,6 +169,7 @@
                 </div>
 
 
+                <div class="col-12 small text-muted" id="syncInfo" aria-live="polite"></div>
                 {{-- LIMIT --}}
                 <div class="col-md-4 text-md-end">
 
@@ -182,7 +187,7 @@
                             id="limit"
                             name="limit"
                             class="form-select form-select-sm"
-                            style="width: 90px;"
+                            
                         >
 
                             <option value="25">
@@ -332,6 +337,12 @@
                             </th>
 
                             <th>
+                                Master Faskes
+                            </th>
+                            <th>
+                                Status Mapping
+                            </th>
+                            <th>
                                 Tanggal
                             </th>
 
@@ -474,81 +485,8 @@
     CSS
 ============================================================= --}}
 @push('styles')
-
-<style>
-
-    #tblLplpo {
-        font-size: 0.82rem;
-        white-space: nowrap;
-    }
-
-
-    #tblLplpo thead th {
-        font-weight: 600;
-        vertical-align: middle;
-        white-space: nowrap;
-    }
-
-
-    #tblLplpo tbody td {
-        vertical-align: middle;
-    }
-
-
-    #tableWrapper {
-        max-height: calc(100vh - 390px);
-        min-height: 300px;
-        overflow: auto;
-    }
-
-
-    #tblLplpo thead th {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background-color: #f8f9fa;
-    }
-
-
-    .number-cell {
-        text-align: right;
-        white-space: nowrap;
-    }
-
-
-    .empty-row {
-        height: 220px;
-    }
-
-
-    #btnPrevious,
-    #btnNext {
-        min-width: 105px;
-    }
-
-
-    #loadingIndicator {
-        white-space: nowrap;
-    }
-
-</style>
-
+<link rel="stylesheet" href="{{ asset('css/newlplpo/bekasi-local-data.css') }}?v=102">
 @endpush
-
 @push('script')
-    <script>
-        window.LplpoBekasiConfig = {
-            dataUrl: @json(route('newlplpo.bekasi.data')),
-
-            defaultStartDate: @json($startDate),
-
-            defaultEndDate: @json($endDate),
-
-            defaultLimit: 50,
-
-            allowedLimits: [25, 50, 100]
-        };
-    </script>
-
-    <script src="{{ mix('js/newlplpo/bekasi/lplpo.js') }}"></script>
+<script src="{{ asset('js/newlplpo/bekasi-local-data.js') }}?v=102" defer></script>
 @endpush

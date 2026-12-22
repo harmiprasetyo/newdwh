@@ -1,0 +1,9 @@
+// Tambahkan ke routes/console.php (Laravel 11+), jangan overwrite.
+if (config('bekasi_lplpo.enabled')) {
+    $task = \Illuminate\Support\Facades\Schedule::command('bekasi:lplpo-import')->withoutOverlapping(1440);
+    if (config('bekasi_lplpo.mode') === 'production') {
+        $task->dailyAt('01:00')->timezone('Asia/Jakarta');
+    } else {
+        $task->everyMinute();
+    }
+}

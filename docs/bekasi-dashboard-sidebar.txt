@@ -1,0 +1,37 @@
+INTEGRASI SIDEBAR KHUSUS BEKASI
+
+1. Cari sidebar yang aktif:
+   Get-ChildItem resources\views -Recurse -Filter sidebar-bekasi.blade.php
+
+2. Buka file sidebar-bekasi.blade.php yang dipakai layout.
+   Pertahankan header, Data dari Sipo, Rekap Bulanan LPLPO dan Logout.
+   Hapus hanya link menu monitoring/audit lama yang akan diganti partial ini
+   agar tidak muncul ganda. Jangan ubah route atau fungsi existing.
+   Tempatkan baris di bawah SETELAH </div> penutup .submenu Data LPLPO BEKASI,
+   sebelum <hr> dan Logout:
+
+   @include('newlplpo.bekasi.dashboard.sidebar-menu')
+
+   Partial ini memuat Dashboard LPLPO dan grup Monitoring & Audit:
+   - Import Monitoring & Mapping Faskes
+   - Audit Snapshot
+   - Audit Effective Data
+   - Review Kualitas Data
+   - Variasi Permintaan
+   - Keputusan Permintaan
+   - Audit Alias Duplicate
+
+   Menu baru tampil untuk groupid=1. Tautan modul existing hanya ditampilkan
+   bila nama route sudah terdaftar. Tidak membuat ulang route existing.
+
+3. docs/sidebar-bekasi.example.blade.php merupakan contoh lengkap berbasis
+   file sidebar yang pernah diberikan; bandingkan dahulu dengan sidebar aktif.
+   Gunakan include satu kali. Jangan menyalin contoh sebagai file lain di resources
+   tanpa memastikan layout menunjuk ke file tersebut.
+
+4. Tambahkan route sekali di akhir routes/web.php di luar group:
+   require __DIR__ . '/bekasi_reporting_dashboard.php';
+
+5. php artisan route:clear
+   php artisan view:clear
+   php artisan route:list --name=newlplpo.bekasi

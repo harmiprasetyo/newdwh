@@ -1,0 +1,10 @@
+PASS (static): 10 PHP/config/test files: lexical delimiter balance only
+PASS (static): 13 Blade files: block balance and include resolution against patch + prerequisite
+PASS (static): Simulated legacy route-upgrade regex against supplied web.php; four action patterns and monitoring group uniquely matched; no old rekap action remains. Actual PowerShell not run.
+PASS (static): All five business endpoints use shared authenticated scope; scope is enforced prior to data; monthly grouping masks conflicts; raw/technical admin route guard; no DB mutation
+PASS (static): Same-unit charts and exact string-decimal arithmetic; explicit NOT_APPROVED and CSV formula sanitization
+PASS (static): Independent fixture arithmetic: signed scale-4/carry, source saldo and same-drug two-facility usage expected values
+PASS: node --check on external JavaScript (executed separately).
+
+NOT RUN: PHP lint/PHPUnit, actual PowerShell installer, Laravel routes/auth, DB queries, CSV/print responses, rendering/visual checks (runtime unavailable).
+No live DB operations. Test all four roles and tampered URLs before enabling non-admin access.

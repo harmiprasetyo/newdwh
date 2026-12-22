@@ -899,12 +899,72 @@ Route::prefix('bekasi')
         Route::get(
             '/',
             [LplpoBekasiController::class, 'index']
-        )->name('index');
+        )->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])->name('index');
 
         Route::get(
             '/data',
             [LplpoBekasiController::class, 'data']
-        )->name('data');
+        )->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])->name('data');
+
+        // SIPO import monitoring and manual mapping (administrator).
+  /*
+|--------------------------------------------------------------------------
+| BEKASI LPLPO - IMPORT MONITORING v1.0.1.2a
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('monitoring')
+    ->name('monitoring.')
+    ->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])
+    ->group(function () {
+
+        // Halaman dashboard monitoring.
+        Route::get('/', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'index'
+        ])->name('index');
+
+        // Database summary.
+        Route::get('/summary', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'summary'
+        ])->name('summary');
+
+        // Riwayat sinkronisasi.
+        Route::get('/states', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'states'
+        ])->name('states');
+
+        // Aktivitas import.
+        Route::get('/logs', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'logs'
+        ])->name('logs');
+
+        // Pilihan Master Faskes.
+        Route::get('/master-options', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'masterOptions'
+        ])->name('master-options');
+
+        // Simpan dan edit mapping manual.
+        Route::post('/mapping/{id}', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'saveMapping'
+        ])
+            ->where('id', '[0-9]+')
+            ->name('mapping');
+
+        // Batalkan mapping manual - v1.0.1.2.
+        Route::post('/cancel-mapping/{id}', [
+            \App\Http\Controllers\NewLplpo\BekasiImportMonitoringController::class,
+            'cancelMapping'
+        ])
+            ->where('id', '[0-9]+')
+            ->name('cancel-mapping');
+
+    });
 
         Route::prefix('rekap')
     ->name('rekap.')
@@ -912,12 +972,12 @@ Route::prefix('bekasi')
 
     Route::get(
     '/',
-    [LplpoBekasiController::class, 'rekap']
-)->name('index');
+    [\App\Http\Controllers\NewLplpo\BekasiPharmacyController::class, 'monthly']
+        )->middleware('auth')->name('index');
 Route::get(
     '/data',
-    [LplpoBekasiController::class, 'rekapData']
-)->name('data');
+    [\App\Http\Controllers\NewLplpo\BekasiPharmacyController::class, 'monthlyData']
+        )->middleware('auth')->name('data');
 
 
 
@@ -1263,3 +1323,18 @@ Route::prefix('newlplpo')->name('newlplpo.')->group(function () {
 
 
 });
+
+
+require_once __DIR__ . '/bekasi_quality.php';
+require_once __DIR__ . '/bekasi_request_variants.php';
+require __DIR__ . '/bekasi_request_decisions.php';
+require __DIR__ . '/bekasi_alias_duplicates.php';
+
+require __DIR__ . '/bekasi_reporting_dashboard.php';
+/*
+|--------------------------------------------------------------------------
+| LPLPO Bekasi - Stok & Obat Esensial
+|--------------------------------------------------------------------------
+*/
+
+require_once __DIR__ . '/bekasi_lplpo_stok_esensial.php';

@@ -1,0 +1,10 @@
+Optional link adapted to existing Bootstrap sidebar markup; add within the existing
+NewLPLPO Bekasi section. Do not overwrite the main sidebar. Visibility is not
+the authorization check: the controller independently enforces groupid = 1.
+
+@if((int) auth()->user()?->groupid === 1 && \Illuminate\Support\Facades\Route::has('newlplpo.bekasi.quality.index'))
+    <a href="{{ route('newlplpo.bekasi.quality.index') }}"
+       class="nav-link {{ request()->routeIs('newlplpo.bekasi.quality.*') ? 'active' : '' }}">
+        Review Kualitas Data
+    </a>
+@endif

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\NewLplpo;
 
 use App\Http\Controllers\Controller;
-use App\Services\NewLplpo\LplpoBekasiService;
+use App\Services\NewLplpo\BekasiLocalDataService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,10 +15,10 @@ use Illuminate\Support\Facades\Http;
 
 class LplpoBekasiController extends Controller
 {
-    protected LplpoBekasiService $lplpoService;
+    protected BekasiLocalDataService $lplpoService;
 
     public function __construct(
-        LplpoBekasiService $lplpoService
+        BekasiLocalDataService $lplpoService
     ) {
         $this->lplpoService = $lplpoService;
     }
@@ -351,6 +351,7 @@ class LplpoBekasiController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorizeLocalData();
         $startDate = $request->input(
             'start_date',
             now()->startOfMonth()->format('Y-m-d')
@@ -367,6 +368,7 @@ class LplpoBekasiController extends Controller
             [
                 'startDate' => $startDate,
                 'endDate'   => $endDate,
+                'faskesOptions' => $this->lplpoService->faskesOptions(),
             ]
         );
     }
@@ -437,220 +439,27 @@ public function rekapData(Request $request)
      */
     public function data(Request $request): JsonResponse
     {
-        /*
-        |--------------------------------------------------------------------------
-        | PAGE
-        |--------------------------------------------------------------------------
-        */
-
-        $page = max(
-            1,
-            (int) $request->input('page', 1)
-        );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | LIMIT
-        |--------------------------------------------------------------------------
-        |
-        | Hanya izinkan:
-        | 25
-        | 50
-        | 100
-        |
-        */
-
-        $allowedLimits = [
-            25,
-            50,
-            100,
-        ];
-
-
-        $limit = (int) $request->input(
-            'limit',
-            50
-        );
-
-
-        if (!in_array(
-            $limit,
-            $allowedLimits,
-            true
-        )) {
-
-            $limit = 50;
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | DEFAULT DATE
-        |--------------------------------------------------------------------------
-        */
-
-        $defaultStartDate = now()
-            ->startOfMonth()
-            ->format('Y-m-d');
-
-
-        $defaultEndDate = now()
-            ->endOfMonth()
-            ->format('Y-m-d');
-
-
-        $startDate = $request->input(
-            'start_date',
-            $defaultStartDate
-        );
-
-
-        $endDate = $request->input(
-            'end_date',
-            $defaultEndDate
-        );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDATE DATE
-        |--------------------------------------------------------------------------
-        */
-
+        $this->authorizeLocalData();
+        $filters = $request->validate([
+            'page' => 'nullable|integer|min:1|max:1000000',
+            'limit' => 'nullable|integer|in:25,50,100',
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+            'faskes_id' => 'nullable|integer|min:1',
+            'mapping' => 'nullable|in:mapped,unmapped,invalid',
+            'q' => 'nullable|string|max:150',
+            'source' => 'nullable|in:RUTIN,PROGRAM,JKN',
+        ]);
         try {
-
-            $startDate = Carbon::createFromFormat(
-                'Y-m-d',
-                $startDate
-            )->format('Y-m-d');
-
-
-            $endDate = Carbon::createFromFormat(
-                'Y-m-d',
-                $endDate
-            )->format('Y-m-d');
-
+            return response()->json($this->lplpoService->getData($filters));
         } catch (Throwable $e) {
-
-            return response()->json(
-                [
-                    'success' => false,
-
-                    'message' =>
-                        'Format tanggal harus YYYY-MM-DD.',
-
-                    'data' => [],
-
-                    'page' => $page,
-
-                    'limit' => $limit,
-
-                    'hasNext' => false,
-                ],
-                422
-            );
+            Log::error('Bekasi local data query failed', ['exception_class' => get_class($e)]);
+            return response()->json(['success' => false, 'message' => 'Gagal membaca database lokal.'], 500);
         }
+    }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDATE DATE RANGE
-        |--------------------------------------------------------------------------
-        */
-
-        if ($startDate > $endDate) {
-
-            return response()->json(
-                [
-                    'success' => false,
-
-                    'message' =>
-                        'Tanggal mulai tidak boleh lebih besar ' .
-                        'dari tanggal akhir.',
-
-                    'data' => [],
-
-                    'page' => $page,
-
-                    'limit' => $limit,
-
-                    'hasNext' => false,
-                ],
-                422
-            );
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | GET DATA FROM SERVICE
-        |--------------------------------------------------------------------------
-        */
-
-        $result = $this->lplpoService->getData(
-            page: $page,
-            limit: $limit,
-            startDate: $startDate,
-            endDate: $endDate
-        );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | API ERROR
-        |--------------------------------------------------------------------------
-        */
-
-        if (!$result['success']) {
-
-            return response()->json(
-                [
-                    'success' => false,
-
-                    'message' =>
-                        $result['message']
-                        ?? 'Gagal mengambil data LPLPO.',
-
-                    'data' => [],
-
-                    'page' => $page,
-
-                    'limit' => $limit,
-
-                    'hasNext' => false,
-
-                    'start_date' => $startDate,
-
-                    'end_date' => $endDate,
-                ],
-                502
-            );
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | SUCCESS
-        |--------------------------------------------------------------------------
-        */
-
-        return response()->json(
-            [
-                'success' => true,
-
-                'data' => $result['data'],
-
-                'page' => $page,
-
-                'limit' => $limit,
-
-                'hasNext' => $result['hasNext'],
-
-                'start_date' => $startDate,
-
-                'end_date' => $endDate,
-            ]
-        );
+    private function authorizeLocalData(): void
+    {
+        abort_unless(auth()->check() && (int) auth()->user()->groupid === 1, 403);
     }
 }

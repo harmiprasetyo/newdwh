@@ -1,0 +1,5 @@
+#bekasi-monitor .bm-number { font-size: 1.65rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+#bekasi-monitor .bm-pair { display:flex; justify-content:space-between; gap:1rem; padding:.35rem 0; border-bottom:1px solid #e9ecef; }
+#bekasi-monitor .bm-pair span:last-child { text-align:right; overflow-wrap:anywhere; }
+#bekasi-monitor table { font-size:.85rem; white-space:nowrap; }
+#bekasi-monitor .progress { height:12px; }

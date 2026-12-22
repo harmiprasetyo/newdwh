@@ -32,6 +32,39 @@ class Kernel extends ConsoleKernel
     ->everyMinute()
     ->withoutOverlapping(10);
 
+
+    /*
+|--------------------------------------------------------------------------
+| Bekasi LPLPO Synchronization
+|--------------------------------------------------------------------------
+|
+| Development : Setiap 1 menit
+| Production  : Setiap hari pukul 01:00 WIB
+|
+*/
+
+if (config('bekasi_lplpo.enabled')) {
+
+    $bekasiLplpoSchedule = $schedule
+        ->command('bekasi:lplpo-import')
+        ->withoutOverlapping(1440)
+        ->appendOutputTo(
+            storage_path('logs/bekasi-lplpo-import.log')
+        );
+
+    if (config('bekasi_lplpo.mode') === 'production') {
+
+        $bekasiLplpoSchedule
+            ->dailyAt('01:00')
+            ->timezone('Asia/Jakarta');
+
+    } else {
+
+        $bekasiLplpoSchedule->everyMinute();
+
+    }
+}
+
     }
 
 

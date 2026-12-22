@@ -1,0 +1,3 @@
+PASSED: static checks (one canonical menu, admin-only raw/audit block, no banner import on dashboard/monthly, coverage and errors retained, print table status fallback retained, freeze attributes unchanged).
+PASSED: Python simulation of sidebar splice using supplied original and duplicated menu variant. Header/logout preserved, one include.
+NOT RUN: PowerShell installer, PHP/Blade rendering, login, browser, actual NewDWH project.

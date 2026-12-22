@@ -1,0 +1,3 @@
+// Add INSIDE existing monitoring group (auth middleware), do not replace web.php.
+Route::get('/master-options', [BekasiImportMonitoringController::class, 'masterOptions'])->name('master-options');
+Route::post('/mapping/{id}', [BekasiImportMonitoringController::class, 'saveMapping'])->where('id','[0-9]+')->name('mapping');

@@ -1,0 +1,50 @@
+.beh-page { color: #253e4c; }
+.beh-title { color: #193d51; font-size: 1.65rem; font-weight: 650; margin: 0 0 .3rem; }
+.beh-card { border: 1px solid #dce5eb; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(26,52,70,.04); }
+.beh-legend, .beh-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; font-size: .82rem; }
+.beh-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.beh-legend i { width: 16px; height: 16px; display: inline-block; border: 1px solid rgba(0,0,0,.13); border-radius: 4px; }
+.beh-count { padding: .25rem .55rem; border-radius: 5px; font-weight: 600; }
+.beh-scroll { position: relative; max-height: 68vh; overflow: auto; border: 1px solid #dce5eb; border-radius: 6px; }
+.beh-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; --bs-table-bg: transparent; }
+.beh-table th, .beh-table td { padding: .65rem; border-right: 1px solid #d7e0e5; border-bottom: 1px solid #d7e0e5; }
+.beh-table thead th { position: sticky; top: 0; z-index: 3; background: #e9f0f5; text-align: center; color: #274b62; vertical-align: middle; }
+.beh-table .beh-drug { position: sticky; left: 0; z-index: 2; width: 245px; min-width: 245px; max-width: 245px; text-align: left; background: #fff; }
+.beh-table thead .beh-drug { z-index: 4; background: #e9f0f5; }
+.beh-column { min-width: 116px; max-width: 155px; word-break: normal; }
+.beh-drug-name { color: #203e50; font-weight: 650; word-wrap: break-word; }
+.beh-threshold { color: #507184; margin-top: .25rem; font-size: .72rem; font-weight: 500; }
+.beh-table td.beh-cell { text-align: center; vertical-align: middle; color: #21343c; box-shadow: none; background-color: var(--beh-colour); }
+.beh-cell, .beh-count { background-color: var(--beh-colour); }
+.beh-red { --beh-colour: #f5bfc1; }
+.beh-orange { --beh-colour: #ffd7a5; }
+.beh-yellow { --beh-colour: #f8e795; }
+.beh-green { --beh-colour: #b6dfbf; }
+.beh-no_data, .beh-review, .beh-no_threshold, .beh-not_essential { --beh-colour: #e4e8ec; }
+.beh-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.beh-percent { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .76rem; }
+.beh-state { display: block; line-height: 1.15; font-size: .64rem; margin-top: .3rem; color: #53616a; }
+@media (max-width: 768px) {
+    .beh-table .beh-drug { width: 175px; min-width: 175px; max-width: 175px; }
+    .beh-column { min-width: 96px; }
+}
+@media print {
+    @page { size: landscape; margin: 10mm; }
+    .beh-controls { display: none !important; }
+    .beh-scroll { overflow: visible; max-height: none; border: none; }
+    .beh-table { width: 100%; min-width: 0; font-size: 8pt; }
+    .beh-table .beh-column { min-width: 0; }
+    .beh-table .beh-drug { min-width: 120px; width: 120px; max-width: 150px; }
+    .beh-table th, .beh-table td { position: static !important; padding: 3px; }
+    .beh-table td.beh-cell, .beh-legend i, .beh-count { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .beh-card { border: none; box-shadow: none; }
+    .beh-table tr { break-inside: avoid; }
+}
+@media print {
+    .sidebar, .sidebar-bekasi, .main-sidebar, .navbar, nav, footer { display: none !important; }
+    .main-content, .content-wrapper { margin-left: 0 !important; padding: 0 !important; }
+    .beh-scroll { overflow: visible; }
+    .beh-table th, .beh-table td { overflow-wrap: anywhere; }
+    .beh-value, .beh-percent { white-space: normal; }
+    .beh-table thead { display: table-header-group; }
+}

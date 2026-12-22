@@ -1,0 +1,4 @@
+In app/Services/NewLplpo/BekasiFaskesMappingService.php, in sync():
+1. Add ->where('mapping_manual', false) to the source query BEFORE chunkById, outside the if (!$refresh) block.
+2. Add ->where('mapping_manual', false) to the conditional UPDATE query as well, before update(). This protects concurrent manual saves.
+3. Do not deploy manual mapping until both guards are installed. Existing importer must not update mapping_manual or kodeMasterFaskes when updating source facility names.

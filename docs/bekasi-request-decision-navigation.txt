@@ -1,0 +1,9 @@
+Tambahkan satu link ini pada container tombol di bagian atas view existing:
+resources/views/newlplpo/bekasi/quality/request-variants.blade.php
+Tidak perlu mengganti file view existing secara keseluruhan.
+
+@if((int) auth()->user()?->groupid === 1 && app('router')->has('newlplpo.bekasi.quality.request-decisions.index'))
+    <a href="{{ route('newlplpo.bekasi.quality.request-decisions.index', $run ? ['run' => $run->id] : []) }}" class="btn btn-outline-primary">
+        Keputusan Manual
+    </a>
+@endif

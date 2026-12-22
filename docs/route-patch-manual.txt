@@ -1,0 +1,32 @@
+WAJIB: keamanan endpoint lama sebelum memberikan akses group 2,3,5.
+Paket mengganti route dashboard existing pada routes/bekasi_reporting_dashboard.php.
+
+Gunakan skrip route-upgrade.ps1, atau edit routes/web.php secara manual sebagai berikut.
+Jangan mengganti seluruh web.php. Pastikan semua route existing hanya terdaftar sekali.
+
+Dalam group newlplpo > bekasi:
+  Route::get('/', [LplpoBekasiController::class, 'index'])
+      ->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])->name('index');
+  Route::get('/data', [LplpoBekasiController::class, 'data'])
+      ->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])->name('data');
+
+Dalam group newlplpo > bekasi > monitoring, ganti middleware group:
+  ->middleware(['auth', \App\Http\Middleware\BekasiReportingLegacyAdmin::class])
+Pertahankan semua route monitoring termasuk POST mapping/cancel.
+
+Dalam group newlplpo > bekasi > rekap, GANTI action lama:
+  Route::get('/', [\App\Http\Controllers\NewLplpo\BekasiPharmacyController::class, 'monthly'])
+      ->middleware('auth')->name('index');
+  Route::get('/data', [\App\Http\Controllers\NewLplpo\BekasiPharmacyController::class, 'monthlyData'])
+      ->middleware('auth')->name('data');
+
+Di akhir routes/web.php, luar group existing:
+  require __DIR__ . '/bekasi_reporting_dashboard.php';
+Baris require ini sudah ada dari versi preview.1 dan tidak boleh diduplikasi.
+
+Periksa semua route dengan:
+  php artisan route:list --path=newlplpo/bekasi -v
+Pastikan tidak ada route lain yang masih memanggil LplpoBekasiController::rekap atau rekapData,
+atau raw/monitoring legacy tanpa admin guard. Jangan membuka group 2/3/5 sebelum verifikasi.
+Audit existing (quality, request-variants, request-decisions, alias-duplicates, structure-audit)
+tetap khusus admin sesuai controller lama.
