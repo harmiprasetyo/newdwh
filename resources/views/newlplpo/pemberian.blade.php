@@ -60,6 +60,23 @@
 
         </div>
 
+        {{-- Keterangan ikon aksi pemberian obat --}}
+        <div class="border rounded bg-light p-2 mb-3 d-flex flex-wrap align-items-center gap-3">
+            <span class="fw-semibold small">Keterangan Aksi:</span>
+            <span class="d-inline-flex align-items-center gap-2 small">
+                <span class="btn btn-primary btn-sm pe-none" aria-hidden="true">
+                    <i class="bi bi-eye"></i>
+                </span>
+                Detail Pemberian Obat
+            </span>
+            <span class="d-inline-flex align-items-center gap-2 small">
+                <span class="btn btn-danger btn-sm pe-none" aria-hidden="true">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </span>
+                Batalkan Verifikasi
+            </span>
+        </div>
+
         <div class="table-responsive">
 
             <table
@@ -84,7 +101,7 @@
 
                         <th style="width:120px">Status</th>
 
-                        <th style="width:70px">Aksi</th>
+                        <th style="width:110px">Aksi</th>
 
                     </tr>
 
@@ -180,7 +197,7 @@ $(function(){
 
             {
                 data:'action',
-                width:'70px',
+                width:'110px',
                 className:'text-center',
                 orderable:false,
                 searchable:false
@@ -192,6 +209,45 @@ $(function(){
             emptyTable:'Belum ada laporan yang siap diberikan obat.'
         }
 
+    });
+
+    $('#tblPemberian').on('click', '.btn-cancel-verification', async function () {
+        const button = $(this);
+        button.prop('disabled', true);
+
+        try {
+            const result = await Swal.fire({
+                title: 'Batalkan Verifikasi?',
+                text: 'Laporan akan kembali ke tahap verifikasi. Jumlah pemberian obat tetap tersimpan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Batalkan Verifikasi',
+                cancelButtonText: 'Tidak',
+                confirmButtonColor: '#dc3545'
+            });
+
+            if (!result.isConfirmed) return;
+
+            const response = await $.ajax({
+                url: button.data('url'),
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (!response.success) {
+                throw new Error(response.message || 'Pembatalan gagal.');
+            }
+
+            table.ajax.reload(null, false);
+            await Swal.fire('Berhasil', response.message, 'success');
+        } catch (error) {
+            await Swal.fire('Gagal', error.responseJSON?.message || error.message || 'Pembatalan verifikasi gagal.', 'error');
+        } finally {
+            button.prop('disabled', false);
+        }
     });
 
     $('#bulan,#tahun').change(function(){

@@ -208,7 +208,7 @@ private function buildRekapData(Request $request): array
     */
 
     $reportIds = (clone $reportQuery)
-        ->pluck('r.id');
+        ->pluck('r.id')->unique()->values();
 
     /*
     |--------------------------------------------------------------------------
@@ -258,276 +258,78 @@ private function buildRekapData(Request $request): array
                 'tahun'
             );
 
-        $items = DB::table(
-            'new_lplpo_itemlist as i'
-        )
+        // Ranking sebelum join master agar ranking tidak terpengaruh metadata.
+        $ranked = DB::table('new_lplpo_itemlist as i')
+            ->join('new_lplpo_reports as r', 'r.id', '=', 'i.report_id')
+            ->whereIn('i.report_id', $reportIds)
+            ->select('i.*', 'r.kode_faskes', 'r.tahun', 'r.bulan')
+            ->selectRaw('ROW_NUMBER() OVER (
+                PARTITION BY r.kode_faskes, r.tahun, r.bulan,
+                    i.program_id, i.kode_obat
+                ORDER BY (r.created_at IS NULL), r.created_at ASC,
+                    r.id ASC, i.id ASC
+            ) AS row_num');
 
-            ->leftJoin(
-                'new_lplpo_program_list as p',
-                'p.id',
-                '=',
-                'i.program_id'
-            )
+        // Satu baris per faskes, bulan, program dan obat.
+        $monthly = DB::query()->fromSub($ranked, 'x')
+            ->select('x.kode_faskes', 'x.tahun', 'x.bulan',
+                'x.program_id', 'x.kode_obat')
+            ->groupBy('x.kode_faskes', 'x.tahun', 'x.bulan',
+                'x.program_id', 'x.kode_obat');
 
-            ->leftJoin(
-                'master_obat as mo',
-                'mo.kode_obat',
-                '=',
-                'i.kode_obat'
-            )
+        foreach (['program_name', 'nama_obat', 'satuan'] as $column) {
+            $monthly->selectRaw("MAX(CASE WHEN x.row_num = 1 THEN x.{$column} END) AS {$column}");
+        }
 
-            ->leftJoin(
-                'new_lplpo_reports as r',
-                'r.id',
-                '=',
-                'i.report_id'
-            )
+        $stockColumns = [
+            'stok_awal_progam_pkd' => 'stok_awal_program_pkd',
+            'stok_awal_jkn' => 'stok_awal_jkn',
+            'penerimaan_program_pkd' => 'penerimaan_program_pkd',
+            'penerimaan_jkn' => 'penerimaan_jkn',
+            'persediaan_program_pkd' => 'persediaan_program_pkd',
+            'persediaan_jkn' => 'persediaan_jkn',
+            'pemakaian_program_pkd' => 'pemakaian_program_pkd',
+            'pemakaian_jkn' => 'pemakaian_jkn',
+            'item_expired_pkd' => 'item_expired_pkd',
+            'item_expired_jkn' => 'item_expired_jkn',
+            'stok_akhir_program_pkd' => 'stok_akhir_program_pkd',
+            'stok_akhir_jkn' => 'stok_akhir_jkn',
+        ];
+        $flowColumns = ['permintaan', 'pemberian_program_pkd', 'pemberian_jkn'];
 
-            ->leftJoinSub(
-                $stokMinimal,
-                'ms',
-                function ($join) {
+        foreach ($stockColumns as $source => $alias) {
+            $monthly->selectRaw("SUM(CASE WHEN x.row_num = 1 THEN COALESCE(x.{$source}, 0) ELSE 0 END) AS {$alias}");
+        }
+        foreach ($flowColumns as $column) {
+            $monthly->selectRaw("SUM(COALESCE(x.{$column}, 0)) AS {$column}");
+        }
 
-                    $join->on(
-                        'ms.kode_obat',
-                        '=',
-                        'i.kode_obat'
-                    )
-                    ->on(
-                        'ms.kodeFaskes',
-                        '=',
-                        'r.kode_faskes'
-                    )
-                    ->on(
-                        'ms.tahun',
-                        '=',
-                        'r.tahun'
-                    );
-                }
-            )
+        // Pertahankan agregasi antarbulan dan antarfaskes seperti existing.
+        $itemsQuery = DB::query()->fromSub($monthly, 'm')
+            ->leftJoin('new_lplpo_program_list as p', 'p.id', '=', 'm.program_id')
+            ->leftJoin('master_obat as mo', 'mo.kode_obat', '=', 'm.kode_obat')
+            ->leftJoinSub($stokMinimal, 'ms', function ($join) {
+                $join->on('ms.kode_obat', '=', 'm.kode_obat')
+                    ->on('ms.kodeFaskes', '=', 'm.kode_faskes')
+                    ->on('ms.tahun', '=', 'm.tahun');
+            })
+            ->select('m.program_id', 'm.kode_obat', 'm.nama_obat', 'm.satuan')
+            ->selectRaw("COALESCE(p.program_name, m.program_name, 'Non Program') AS program_name")
+            ->selectRaw("COALESCE(mo.obat_napza, 'tidak') AS obat_napza")
+            ->selectRaw("COALESCE(ms.obat_esensial, 'noe') AS obat_esensial")
+            ->selectRaw("COALESCE(ms.obat_formularium_puskesmas, 'false') AS obat_formularium_puskesmas")
+            ->groupBy('m.program_id', 'p.program_name', 'm.program_name',
+                'm.kode_obat', 'm.nama_obat', 'm.satuan', 'mo.obat_napza',
+                'ms.obat_esensial', 'ms.obat_formularium_puskesmas');
 
-            ->whereIn(
-                'i.report_id',
-                $reportIds
-            )
+        foreach (array_merge(array_values($stockColumns), $flowColumns) as $column) {
+            $itemsQuery->selectRaw("SUM(m.{$column}) AS {$column}");
+        }
 
-            ->select(
-
-                'i.program_id',
-
-                DB::raw(
-                    'COALESCE(
-                        p.program_name,
-                        i.program_name,
-                        "Non Program"
-                    ) as program_name'
-                ),
-
-                'i.kode_obat',
-
-                'i.nama_obat',
-
-                'i.satuan',
-
-                DB::raw(
-                    'COALESCE(
-                        mo.obat_napza,
-                        "tidak"
-                    ) as obat_napza'
-                ),
-
-                DB::raw(
-                    'COALESCE(
-                        ms.obat_esensial,
-                        "noe"
-                    ) as obat_esensial'
-                ),
-
-                DB::raw(
-                    'COALESCE(
-                        ms.obat_formularium_puskesmas,
-                        "false"
-                    ) as obat_formularium_puskesmas'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.stok_awal_progam_pkd,
-                            0
-                        )
-                    ) as stok_awal_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.stok_awal_jkn,
-                            0
-                        )
-                    ) as stok_awal_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.penerimaan_program_pkd,
-                            0
-                        )
-                    ) as penerimaan_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.penerimaan_jkn,
-                            0
-                        )
-                    ) as penerimaan_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.persediaan_program_pkd,
-                            0
-                        )
-                    ) as persediaan_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.persediaan_jkn,
-                            0
-                        )
-                    ) as persediaan_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.pemakaian_program_pkd,
-                            0
-                        )
-                    ) as pemakaian_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.pemakaian_jkn,
-                            0
-                        )
-                    ) as pemakaian_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.item_expired_pkd,
-                            0
-                        )
-                    ) as item_expired_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.item_expired_jkn,
-                            0
-                        )
-                    ) as item_expired_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.stok_akhir_program_pkd,
-                            0
-                        )
-                    ) as stok_akhir_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.stok_akhir_jkn,
-                            0
-                        )
-                    ) as stok_akhir_jkn'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.permintaan,
-                            0
-                        )
-                    ) as permintaan'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.pemberian_program_pkd,
-                            0
-                        )
-                    ) as pemberian_program_pkd'
-                ),
-
-                DB::raw(
-                    'SUM(
-                        COALESCE(
-                            i.pemberian_jkn,
-                            0
-                        )
-                    ) as pemberian_jkn'
-                )
-            )
-
-            ->groupBy(
-                'i.program_id',
-                'p.program_name',
-                'i.program_name',
-                'i.kode_obat',
-                'i.nama_obat',
-                'i.satuan',
-                'mo.obat_napza',
-                'ms.obat_esensial',
-                'ms.obat_formularium_puskesmas'
-            )
-
-            /*
-            |--------------------------------------------------------------------------
-            | NON PROGRAM PALING ATAS
-            |--------------------------------------------------------------------------
-            */
-
-            ->orderByRaw("
-                CASE
-                    WHEN i.program_id = 1 THEN 0
-                    WHEN LOWER(
-                        TRIM(
-                            COALESCE(
-                                p.program_name,
-                                i.program_name,
-                                'Non Program'
-                            )
-                        )
-                    ) = 'non program' THEN 0
-                    ELSE 1
-                END
-            ")
-
-            ->orderBy(
-                'program_name'
-            )
-
-            ->orderBy(
-                'i.nama_obat'
-            )
-
+        $items = $itemsQuery
+            ->orderByRaw("CASE WHEN m.program_id = 1 OR LOWER(TRIM(COALESCE(p.program_name, m.program_name, 'Non Program'))) = 'non program' THEN 0 ELSE 1 END")
+            ->orderBy('program_name')
+            ->orderBy('m.nama_obat')
             ->get();
     }
 

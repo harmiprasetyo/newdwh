@@ -5,6 +5,7 @@
 @section('content')
 
 @include('newlplpo.partials.header_detail')
+@include('newlplpo.partials.kunjungan_verifikasi')
 
 <div class="card shadow-sm mt-3">
 
@@ -28,7 +29,7 @@
 
         {{-- TAMBAH OBAT --}}
 
-        @if($report->report_status != 'FINAL')
+        @if(strtoupper((string) $report->report_status) === 'VERIFIED')
 
             <div class="mb-3 d-flex justify-content-between align-items-center">
 
@@ -60,9 +61,26 @@
         @endif
 
 
-        <div class="table-responsive">
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div><label for="filterProgram" class="form-label">Filter Program</label>
+            <select id="filterProgram" class="form-select form-select-sm"><option value="">Semua Program</option>
+            @foreach($items->map(fn($item) => optional($item->program)->program_name ?? 'Non Program')->unique()->sort() as $name)
+                <option value="{{ $name }}">{{ $name }}</option>
+            @endforeach
+            </select></div>
+            <button type="button" id="resetProgram" class="btn btn-outline-secondary btn-sm">Reset</button>
+            <span id="programCount" class="text-muted small" aria-live="polite"></span>
+        </div>
+        <div class="border rounded bg-light p-2 mb-3 small">
+            <strong>Petunjuk Pengisian:</strong> <span class="pemberian-example">100</span> Klik angka Pemberian PKD untuk mengedit.
+            Enter / klik di luar input untuk menyimpan; Escape untuk membatalkan.
+            <span class="text-secondary">◌ Menyimpan</span> · <span class="text-success">✓ Tersimpan</span> · <span class="text-danger">! Gagal (klik untuk ulangi)</span>.
+            Nilai JKN tidak berubah.
+            <div id="pemberianMessage" role="status" aria-live="polite"></div>
+        </div>
+        <div class="table-responsive pemberian-scroll" tabindex="0" aria-label="Tabel detail pemberian obat">
 
-            <table class="table table-bordered table-hover table-sm mb-0">
+            <table id="pemberianTable" class="table table-bordered table-hover table-sm mb-0">
                   <thead>
 
                 <tr class="table-success text-center">
@@ -90,7 +108,7 @@
 
                     <th rowspan="2">Permintaan</th>
                     <th rowspan="2">Pemberian</th>
-                     <th rowspan="2">Aksi</th>
+
 
                 </tr>
 
@@ -133,8 +151,8 @@
 
         @if(strtolower($programName) != 'non program')
 
-            <tr class="table-primary">
-                <td colspan="24">
+            <tr class="table-primary program-group" data-program="{{ $programName }}">
+                <td colspan="23">
                     <strong>{{ $programName }}</strong>
                 </td>
             </tr>
@@ -162,6 +180,7 @@
 </div>
 
 
+@if(strtoupper((string) $report->report_status) === 'VERIFIED')
 <!-- Button -->
 <div class="card mt-3">
 
@@ -183,118 +202,11 @@
 
 
 
-<!-- Modal -->
-<div class="modal fade" id="modalPemberian" tabindex="-1">
-
-    <div class="modal-dialog">
-
-        <div class="modal-content">
-
-            <form id="frmPemberian">
-
-                @csrf
-
-                <input type="hidden" id="item_id" name="item_id">
-
-                <div class="modal-header bg-success text-white">
-
-                    <h5 class="modal-title">
-
-                        Input Pemberian Obat
-
-                    </h5>
-
-                    <button
-                        type="button"
-                        class="btn-close btn-close-white"
-                        data-bs-dismiss="modal">
-                    </button>
-
-                </div>
-
-                <div class="modal-body">
-
-                    <div class="mb-3">
-
-                        <label>Nama Obat</label>
-
-                        <input
-                            type="text"
-                            id="nama_obat"
-                            class="form-control"
-                            readonly>
-
-                    </div>
-
-                    <div class="row">
-
-                        <div class="col-md-6">
-
-                            <label>Pemberian PKD</label>
-
-                            <input
-                                type="number"
-                                class="form-control"
-                                id="pemberian_program_pkd"
-                                name="pemberian_program_pkd">
-
-                                <input
-                                type="hidden"
-                                class="form-control"
-                                id="pemberian_jkn" value="0"
-                                name="pemberian_jkn">
-
-                        </div>
-
-                      <!--  <div class="col-md-6">
-
-                            <label>Pemberian JKN</label>
-
-                            <input
-                                type="number"
-                                class="form-control"
-                                id="pemberian_jkn"
-                                name="pemberian_jkn">
-
-                        </div> -->
-
-                    </div>
-
-                </div>
-
-                <div class="modal-footer">
-
-                    <button
-                        type="button"
-                        class="btn btn-secondary"
-                        data-bs-dismiss="modal">
-
-                        Batal
-
-                    </button>
-
-                    <button
-                        type="button"
-                        class="btn btn-success"
-                        id="btnSavePemberian">
-
-                        Simpan
-
-                    </button>
-
-                </div>
-
-            </form>
-
-        </div>
-
-    </div>
-
-</div>
-<!-- End Modal -->
+@endif
 
 
-@if($report->report_status != 'FINAL')
+
+@if(strtoupper((string) $report->report_status) === 'VERIFIED')
 
 <div class="modal fade"
      id="modalTambahObat"
@@ -531,286 +443,14 @@
 
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/newlplpo/pemberian-detail.css') }}">
+@endpush
 @push('script')
-
-<script>
-
-$(function(){
-
-    let updateUrl = "{{ route('newlplpo.pemberian.item.update', ':id') }}";
-
-    let itemId = 0;
-
-$(document).on('click','.btnPemberian',function(){
-
-    itemId = $(this).data('id');
-
-    $('#item_id').val(itemId);
-
-    $('#nama_obat').val($(this).data('obat'));
-
-    $('#pemberian_program_pkd').val($(this).data('pkd'));
-
-    $('#pemberian_jkn').val($(this).data('jkn'));
-
-    bootstrap.Modal
-        .getOrCreateInstance(document.getElementById('modalPemberian'))
-        .show();
-
-});
-
-$('#btnSavePemberian').click(function(){
-
-    let url = updateUrl.replace(':id', itemId);
-
-    $.ajax({
-
-        url: url,
-
-        type: 'POST',
-
-        data: $('#frmPemberian').serialize(),
-
-        success:function(){
-
-            Swal.fire({
-
-                icon:'success',
-
-                title:'Berhasil'
-
-            }).then(function(){
-
-                location.reload();
-
-            });
-
-        },
-
-        error:function(xhr){
-
-            Swal.fire({
-
-                icon:'error',
-
-                title:'Gagal',
-
-                text:xhr.responseJSON?.message ?? 'Terjadi kesalahan'
-
-            });
-
-        }
-
-    });
-
-});
-
-
-$('#btnFinal').click(function(){
-
-  $.ajax({
-
-    url: "{{ route('newlplpo.pemberian.finish',$report->id) }}",
-
-    type: "POST",
-
-    data: {
-        _token: $('meta[name=csrf-token]').attr('content')
-    },
-
-    success: function(res){
-
-        console.log(res);
-
-        Swal.fire({
-            icon:'success',
-            title:'Berhasil'
-        }).then(function(){
-            location.href="{{ route('newlplpo.pemberian.index') }}";
-        });
-
-    },
-
-    error:function(xhr){
-
-        console.log(xhr);
-
-        Swal.fire({
-            icon:'error',
-            title:'Error',
-            text:xhr.responseJSON?.message ?? xhr.statusText
-        });
-
-    }
-
-});
-
-});
-
-
-
-  /*
-    |--------------------------------------------------------------------------
-    | Buka modal
-    |--------------------------------------------------------------------------
-    */
-
-    $('#btnTambahObat').on('click', function () {
-
-        $('#frmTambahObat')[0].reset();
-
-        $('#infoObatTambah').addClass('d-none');
-
-        bootstrap.Modal
-            .getOrCreateInstance(
-                document.getElementById('modalTambahObat')
-            )
-            .show();
-
-    });
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Pilih obat
-    |--------------------------------------------------------------------------
-    */
-
-    $('#tambah_kode_obat').on('change', function () {
-
-        let option = $(this).find(':selected');
-
-        let nama = option.data('nama') || '';
-
-        let satuan = option.data('satuan') || '';
-
-        if (!nama) {
-
-            $('#infoObatTambah')
-                .addClass('d-none');
-
-            return;
-
-        }
-
-        $('#infoNamaObat').text(nama);
-
-        $('#infoSatuanObat').text(satuan);
-
-        $('#infoObatTambah')
-            .removeClass('d-none');
-
-    });
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Simpan
-    |--------------------------------------------------------------------------
-    */
-
-    $('#frmTambahObat').on('submit', function (e) {
-
-        e.preventDefault();
-
-        let form = this;
-
-        let btn = $('#btnSimpanTambahObat');
-
-        let originalHtml = btn.html();
-
-        btn.prop('disabled', true);
-
-        btn.html(`
-            <span class="spinner-border spinner-border-sm me-1"></span>
-            Menyimpan...
-        `);
-
-
-        $.ajax({
-
-            url: "{{ route('newlplpo.pemberian.tambah-obat', $report->id) }}",
-
-            type: 'POST',
-
-            data: $(form).serialize(),
-
-            success: function (res) {
-
-                bootstrap.Modal
-                    .getOrCreateInstance(
-                        document.getElementById('modalTambahObat')
-                    )
-                    .hide();
-
-                Swal.fire({
-
-                    icon: 'success',
-
-                    title: 'Berhasil',
-
-                    text: res.message,
-
-                    timer: 1500,
-
-                    showConfirmButton: false
-
-                }).then(function () {
-
-                    location.reload();
-
-                });
-
-            },
-
-            error: function (xhr) {
-
-                let message =
-                    xhr.responseJSON?.message
-                    ?? 'Data gagal disimpan.';
-
-                /*
-                |--------------------------------------------------------------------------
-                | Validation Laravel
-                |--------------------------------------------------------------------------
-                */
-
-                if (xhr.responseJSON?.errors) {
-
-                    let errors = xhr.responseJSON.errors;
-
-                    message = Object.values(errors)
-                        .flat()
-                        .join('\n');
-
-                }
-
-                Swal.fire({
-
-                    icon: 'error',
-
-                    title: 'Gagal',
-
-                    text: message
-
-                });
-
-            },
-
-            complete: function () {
-
-                btn.prop('disabled', false);
-
-                btn.html(originalHtml);
-
-            }
-
-        });
-
-    });
-
-});
-
-</script>
-
+<div id="pemberianConfig" hidden
+    data-finish="{{ route('newlplpo.pemberian.finish', $report->id) }}"
+    data-index="{{ route('newlplpo.pemberian.index') }}"
+    data-add="{{ route('newlplpo.pemberian.tambah-obat', $report->id) }}"
+    data-token="{{ csrf_token() }}"></div>
+<script src="{{ asset('js/newlplpo/pemberian-detail.js') }}"></script>
 @endpush

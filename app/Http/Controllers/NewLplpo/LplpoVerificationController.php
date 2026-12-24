@@ -267,6 +267,22 @@ class LplpoVerificationController extends Controller
     $report = Report::with('kunjungan')
         ->findOrFail($id);
 
+    // Susulan menggunakan kunjungan Reguler pada periode yang sama.
+    if ($report->isSusulan()) {
+        $reportReguler = Report::with('kunjungan')
+            ->where('kode_faskes', $report->kode_faskes)
+            ->where('bulan', $report->bulan)
+            ->where('tahun', $report->tahun)
+            ->where('jenis_lplpo', Report::JENIS_REGULER)
+            ->whereHas('kunjungan')
+            ->orderByRaw('created_at IS NULL')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->first();
+
+        $report->setRelation('kunjungan', $reportReguler?->kunjungan);
+    }
+
     $items = Item::with('program')
         ->where('report_id', $report->id)
         ->orderBy('program_id')

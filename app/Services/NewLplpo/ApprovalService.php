@@ -41,13 +41,33 @@ class ApprovalService
         }
 
 
-        if (!$report->kunjungan()->exists()) {
+     /*   if (!$report->kunjungan()->exists()) {
 
             throw ValidationException::withMessages([
                 'kunjungan' =>
                     'Data kunjungan belum diinput.'
             ]);
-        }
+        }*/
+
+            /*
+|--------------------------------------------------------------------------
+| VALIDASI DATA KUNJUNGAN
+|--------------------------------------------------------------------------
+| LPLPO Reguler wajib mengisi data kunjungan.
+| LPLPO Susulan tidak memerlukan data kunjungan.
+*/
+
+if (
+    !$report->isSusulan()
+    &&
+    !$report->kunjungan()->exists()
+) {
+
+    throw ValidationException::withMessages([
+        'kunjungan' =>
+            'Data kunjungan belum diinput.'
+    ]);
+}
 
 
         if (!$report->items()->exists()) {
